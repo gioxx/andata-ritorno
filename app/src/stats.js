@@ -4,6 +4,8 @@
 //   { v: '3.1', items: '6-20', moves: '1-5' }
 // No identifier, no exact count, no date: the server only adds one to a counter for that week.
 // Nothing is ever sent before the one-time notice has been shown.
+import { apiBase } from './platform.js'
+
 const OFF_KEY = 'ar-stats-off'
 const NOTICE_KEY = 'ar-stats-notice'
 const WEEK_KEY = 'ar-stats-week'
@@ -82,7 +84,7 @@ async function attempt({ version, items, inFamily, fetchFn = (...a) => fetch(...
   // No claim that other tabs and later openings can see, no send: better a missing count than a double one.
   if (!write(WEEK_KEY, claim) || read(WEEK_KEY) !== claim) return false
   try {
-    const res = await fetchFn('/api/public/ping', {
+    const res = await fetchFn(`${apiBase()}/api/public/ping`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),

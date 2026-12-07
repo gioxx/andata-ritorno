@@ -1,5 +1,7 @@
 // Thin client for the Worker API (/api/*, same origin). One method per contract row; it adds the
-// device token where the route needs it and turns every failure into an ApiError.
+// device token where the route needs it and turns every failure into an ApiError. The native app
+// has its own origin, so there the calls go to the web app's (apiBase).
+import { apiBase } from '../platform.js'
 
 export class ApiError extends Error {
   /**
@@ -19,7 +21,7 @@ export class ApiError extends Error {
 /**
  * @param {{ fetchFn?: typeof fetch, getToken?: () => (string|null|undefined|Promise<string|null|undefined>), base?: string }} opts
  */
-export function createApi({ fetchFn = (...a) => fetch(...a), getToken = () => null, base = '' } = {}) {
+export function createApi({ fetchFn = (...a) => fetch(...a), getToken = () => null, base = apiBase() } = {}) {
   /**
    * @param {string} method
    * @param {string} path

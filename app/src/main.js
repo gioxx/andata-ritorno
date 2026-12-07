@@ -20,7 +20,7 @@ import { initMenu, runExport } from './ui/menu.js';
 import { initFamilyUi, familyHooks } from './ui/familyDialogs.js';
 import { renderUnlockPage, landOn } from './ui/pages.js';
 import { routeOf } from './routes.js';
-import { currentPlatform, isStandalone } from './platform.js';
+import { currentPlatform, isStandalone, isNative } from './platform.js';
 import { desktopGate } from './ui/desktop.js';
 import { initIosBanner } from './ui/iosBanner.js';
 import { registerSW } from 'virtual:pwa-register';
@@ -32,9 +32,12 @@ import { maybePing } from './stats.js';
 import { VERSION } from './ui/about.js';
 import { t, onLangChange } from './i18n.js';
 
-// A waiting version is announced, never applied by surprise; ignored, it applies on the next full reopen.
-initUpdateToast((handlers) => registerSW(handlers));
-initInstall(); // the browser may fire beforeinstallprompt before the UI is ready
+// The native app ships its files in the package and updates through the store: no service worker there.
+if (!isNative()) {
+  // A waiting version is announced, never applied by surprise; ignored, it applies on the next full reopen.
+  initUpdateToast((handlers) => registerSW(handlers));
+  initInstall(); // the browser may fire beforeinstallprompt before the UI is ready
+}
 // How often an open app looks for the family's changes by itself.
 const POLL_MS = 60 * 1000;
 const root = document.getElementById('app');

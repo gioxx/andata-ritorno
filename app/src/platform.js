@@ -35,8 +35,21 @@ export function stepGroups(platform, stepsOf) {
 
 export const currentPlatform = () => platformOf({ ua: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints || 0 })
 
+/** True inside the iOS/Android app built with Capacitor (its bridge defines window.Capacitor). */
+export const isNative = () => globalThis.Capacitor?.isNativePlatform?.() === true
+
+/** The public web app: the native app's own origin (capacitor://localhost) is not reachable by others. */
+export const WEB_ORIGIN = 'https://app.ar.gxware.org'
+
+/** Origin for API calls and shared links: the web app's own, or WEB_ORIGIN inside the native app. */
+export const webOrigin = () => (isNative() ? WEB_ORIGIN : globalThis.location?.origin ?? '')
+
+/** Prefix for /api/* calls: none on the web (same origin), the web app's origin in the native app. */
+export const apiBase = () => (isNative() ? WEB_ORIGIN : '')
+
+/** The native app counts as installed: no "add to Home screen" hints there. */
 export const isStandalone = () =>
-  (window.matchMedia?.('(display-mode: standalone)').matches ?? false) || navigator.standalone === true
+  isNative() || (window.matchMedia?.('(display-mode: standalone)').matches ?? false) || navigator.standalone === true
 
 /**
  * How to open a link meant for the browser. In the app installed from Chrome on Android, an

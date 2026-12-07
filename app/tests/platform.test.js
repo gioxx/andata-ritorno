@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { platformOf, installSteps, externalTarget } from '../src/platform.js'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { platformOf, installSteps, externalTarget, isNative, isStandalone, webOrigin, apiBase, WEB_ORIGIN } from '../src/platform.js'
+import { createApi } from '../src/sync/api.js'
+import { inviteLink } from '../src/sync/family.js'
 import { renderWelcome } from '../src/ui/welcome.js'
 import { t, setLang } from '../src/i18n.js'
 import { shouldShowIosBanner, dismissIosBanner, initIosBanner } from '../src/ui/iosBanner.js'
@@ -131,5 +133,27 @@ describe('externalTarget', () => {
   it('in the browser and on other platforms: the plain URL', () => {
     expect(externalTarget(privacy, { platform: 'android', standalone: false })).toEqual({ url: privacy, intent: false })
     expect(externalTarget(privacy, { platform: 'ios', standalone: true })).toEqual({ url: privacy, intent: false })
+  })
+})
+
+describe('native app (Capacitor)', () => {
+  afterEach(() => { delete globalThis.Capacitor })
+
+  it('on the web: same-origin API, links on the page origin, not installed by itself', () => {
+    expect(isNative()).toBe(false)
+    expect(apiBase()).toBe('')
+    expect(webOrigin()).toBe(location.origin)
+  })
+
+  it('in the native app: API and shared links on the public web app, counted as installed', async () => {
+    globalThis.Capacitor = { isNativePlatform: () => true }
+    expect(isNative()).toBe(true)
+    expect(isStandalone()).toBe(true)
+    expect(apiBase()).toBe(WEB_ORIGIN)
+    expect(inviteLink('tok', { familyId: 'fam', keyRaw: 'key' })).toBe(`${WEB_ORIGIN}/join#tok.fam.key`)
+    const urls = []
+    const api = createApi({ fetchFn: async (url) => { urls.push(url); return new Response('{}', { status: 200 }) } })
+    await api.family().catch(() => {})
+    expect(urls).toEqual([`${WEB_ORIGIN}/api/family`])
   })
 })
