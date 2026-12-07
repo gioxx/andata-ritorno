@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { canApplyUpdate } from '../src/update.js'
 import { initUpdateToast } from '../src/ui/updateToast.js'
 
@@ -14,10 +14,14 @@ describe('canApplyUpdate', () => {
 
 describe('update toast', () => {
   beforeEach(() => { document.body.innerHTML = '' })
+  // A toast left open keeps polling: hide it, or its timer outlives the test file's jsdom and throws.
+  const toasts = []
+  afterEach(() => { toasts.splice(0).forEach((t) => t.hide()) })
   const setup = () => {
     const updateSW = vi.fn(async () => {})
     let handlers
     const toast = initUpdateToast((h) => { handlers = h; return updateSW }, { poll: 5 })
+    toasts.push(toast)
     return { updateSW, handlers, toast }
   }
 
