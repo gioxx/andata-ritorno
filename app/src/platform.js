@@ -69,7 +69,8 @@ export function externalTarget(url, { platform, standalone }) {
 
 /** Open a page in the browser, outside the installed app when there is one. */
 export function openExternal(url) {
-  const target = externalTarget(url, { platform: currentPlatform(), standalone: isStandalone() })
+  // The intent: trick is for the PWA installed from Chrome; the native app hands window.open to the system browser.
+  const target = externalTarget(url, { platform: currentPlatform(), standalone: isStandalone() && !isNative() })
   if (target.intent) location.assign(target.url)
   else window.open(target.url, '_blank', 'noopener')
 }
