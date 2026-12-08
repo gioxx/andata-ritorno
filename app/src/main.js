@@ -21,7 +21,7 @@ import { initMenu, runExport } from './ui/menu.js';
 import { initFamilyUi, familyHooks } from './ui/familyDialogs.js';
 import { renderUnlockPage, landOn } from './ui/pages.js';
 import { routeOf } from './routes.js';
-import { currentPlatform, isStandalone, isNative } from './platform.js';
+import { currentPlatform, isStandalone, isNative, isDirectApk } from './platform.js';
 import { desktopGate } from './ui/desktop.js';
 import { initIosBanner } from './ui/iosBanner.js';
 import { registerSW } from 'virtual:pwa-register';
@@ -170,7 +170,7 @@ async function startApp() {
     if (isNative()) {
       // The Android APK from GitHub Releases updates itself (the Play and App Store builds have no
       // ArUpdate plugin): a newer build is announced with the web app's notice.
-      const updater = globalThis.Capacitor.isPluginAvailable('ArUpdate')
+      const updater = isDirectApk()
         ? Promise.all([import('@capacitor/core'), import('./ui/appUpdate.js')])
           .then(([core, m]) => m.initAppUpdate({ plugin: core.registerPlugin('ArUpdate'), toast: initUpdateToast }))
           .catch(() => null)

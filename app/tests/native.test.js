@@ -49,10 +49,17 @@ describe('system bar icons', () => {
 })
 
 describe('native app texts and payments', () => {
-  it('sells nothing in the native app, even with payments on', () => {
+  it('sells nothing in the store apps, even with payments on', () => {
     vi.stubEnv('VITE_PAYMENTS', '1')
     expect(paymentsOn()).toBe(true)
-    globalThis.Capacitor = { isNativePlatform: () => true }
+    globalThis.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => false }
+    expect(paymentsOn()).toBe(false)
+  })
+  it('sells in the APK published on GitHub, which is not on a store', () => {
+    vi.stubEnv('VITE_PAYMENTS', '1')
+    globalThis.Capacitor = { isNativePlatform: () => true, isPluginAvailable: (name) => name === 'ArUpdate' }
+    expect(paymentsOn()).toBe(true)
+    vi.stubEnv('VITE_PAYMENTS', '0')
     expect(paymentsOn()).toBe(false)
   })
 

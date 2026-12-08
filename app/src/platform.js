@@ -48,10 +48,18 @@ export const webOrigin = () => (isNative() ? WEB_ORIGIN : globalThis.location?.o
 export const apiBase = () => (isNative() ? WEB_ORIGIN : '')
 
 /**
- * Buy buttons, prices and payment links: on the web only. The store apps sell nothing (licences are
- * bought on the web), so there they offer only "I already have a code".
+ * The Android APK published on GitHub Releases, not on a store: the only native build with the
+ * ArUpdate plugin (it updates itself).
  */
-export const paymentsOn = () => import.meta.env.VITE_PAYMENTS === '1' && !isNative()
+export const isDirectApk = () => isNative() && globalThis.Capacitor?.isPluginAvailable?.('ArUpdate') === true
+
+/**
+ * Buy buttons, prices and payment links: on the web and in the direct APK. The store apps (Google
+ * Play, App Store) sell nothing (licences are bought on the web), so there they offer only "I
+ * already have a code". Payment links open in the system browser; the code comes back by email and
+ * on the /unlock page, to paste in the app.
+ */
+export const paymentsOn = () => import.meta.env.VITE_PAYMENTS === '1' && (!isNative() || isDirectApk())
 
 /** The native app counts as installed: no "add to Home screen" hints there. */
 export const isStandalone = () =>
