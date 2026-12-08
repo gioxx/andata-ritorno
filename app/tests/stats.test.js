@@ -21,15 +21,18 @@ describe('anonymous statistics: what is sent', () => {
     expect(isoWeek(now)).toBe('2026-W45')
     expect(isoWeek(new Date('2027-01-01T10:00:00Z'))).toBe('2026-W53')
   })
-  it('exactly three fields; moves count the last seven days, not the day an item was added', () => {
+  it('exactly four fields; moves count the last seven days, not the day an item was added', () => {
     const items = [
       { createdAt: day(1), movedAt: day(1) }, // just added
       { createdAt: day(30), movedAt: day(2) },
       { createdAt: day(30), movedAt: day(10) },
     ]
     const body = pingBody({ version: '3.1.0', items, now })
-    expect(body).toEqual({ v: '3.1', items: '1-5', moves: '1-5' })
-    expect(Object.keys(body).sort()).toEqual(['items', 'moves', 'v'])
+    expect(body).toEqual({ v: '3.1', items: '1-5', moves: '1-5', p: 'web' })
+    expect(Object.keys(body).sort()).toEqual(['items', 'moves', 'p', 'v'])
+    globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    expect(pingBody({ version: '3.1.0', items, now }).p).toBe('ios')
+    delete globalThis.Capacitor
   })
 })
 
@@ -53,7 +56,7 @@ describe('anonymous statistics: when it is sent', () => {
     expect(url).toBe('/api/public/ping')
     expect(init.credentials).toBe('omit')
     expect(Object.keys(init.headers)).toEqual(['content-type'])
-    expect(JSON.parse(init.body)).toEqual({ v: '3.1', items: '1-5', moves: '1-5' })
+    expect(JSON.parse(init.body)).toEqual({ v: '3.1', items: '1-5', moves: '1-5', p: 'web' })
     // The next week sends again.
     expect(await maybePing({ version: '3.1.0', items, inFamily: false, fetchFn, now: new Date('2026-11-09T08:00:00Z') })).toBe(true)
   })

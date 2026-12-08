@@ -1,10 +1,10 @@
 // Anonymous usage statistics (issue #35), on by default and off with one tap in the menu.
 // Only phones that use A/R without a family take part (family use is already counted on the server).
-// At most once per ISO week the app sends three coarse values and nothing else:
-//   { v: '3.1', items: '6-20', moves: '1-5' }
+// At most once per ISO week the app sends four coarse values and nothing else:
+//   { v: '3.1', items: '6-20', moves: '1-5', p: 'web' }  (p: web, android or ios)
 // No identifier, no exact count, no date: the server only adds one to a counter for that week.
 // Nothing is ever sent before the one-time notice has been shown.
-import { apiBase } from './platform.js'
+import { apiBase, isNative } from './platform.js'
 
 const OFF_KEY = 'ar-stats-off'
 const NOTICE_KEY = 'ar-stats-notice'
@@ -43,10 +43,13 @@ export const shortVersion = (v) => (/^(\d+\.\d+)\./.exec(`${v}.`)?.[1] ?? null)
  * The whole message. Moves: items moved in the last seven days (not counting the day they were added).
  * @param {{ version: string, items: {createdAt?: string, movedAt?: string}[], now?: Date }} a
  */
+/** 'android' or 'ios' in the store apps, 'web' in the browser or the installed web app. */
+const pingPlatform = () => (isNative() ? globalThis.Capacitor.getPlatform() : 'web')
+
 export function pingBody({ version, items, now = new Date() }) {
   const since = new Date(now.getTime() - 7 * DAY_MS).toISOString()
   const moved = items.filter((it) => it.movedAt && it.movedAt !== it.createdAt && it.movedAt >= since).length
-  return { v: shortVersion(version), items: bucket(items.length), moves: bucket(moved) }
+  return { v: shortVersion(version), items: bucket(items.length), moves: bucket(moved), p: pingPlatform() }
 }
 
 // A claim older than this belongs to a tab that closed mid-request: the week is free again.

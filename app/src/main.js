@@ -168,6 +168,11 @@ async function startApp() {
     // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
     // Links) and goes to the same screen as on the web. Some systems report the launch link twice.
     if (isNative()) {
+      // An app version the server no longer serves asks to update from the store, and stops there.
+      import('./ui/storeUpdate.js').then(async (m) => {
+        const { update, url } = await m.needsUpdate({ platform: globalThis.Capacitor.getPlatform(), version: VERSION });
+        if (update) m.showUpdateWall(url);
+      }).catch(() => {});
       let last = '';
       import('./native.js').then((m) => m.onAppLink((url) => {
         if (url === last) return;
