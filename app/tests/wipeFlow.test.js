@@ -6,6 +6,7 @@ let blockedCb
 vi.mock('../src/wipe.js', () => ({ wipeAll: vi.fn(async ({ onBlocked }) => { order.push('wipe'); blockedCb = onBlocked; await onBlocked?.(); order.push('wiped') }) }))
 const { eraseEverything, openWipeFlow } = await import('../src/ui/wipeFlow.js')
 const { setLang } = await import('../src/i18n.js')
+const { answerAsk, askOpen } = await import('./helpers/ask.js')
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
@@ -32,10 +33,10 @@ describe('eraseEverything', () => {
   it('reports a failure, then reloads', async () => {
     const { wipeAll } = await import('../src/wipe.js')
     wipeAll.mockRejectedValueOnce(new Error('x'))
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     const reload = vi.fn()
-    await eraseEverything({ db: {}, reload })
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('Non sono riuscito'))
+    const done = eraseEverything({ db: {}, reload })
+    expect(await answerAsk()).toContain('Non sono riuscito')
+    await done
     expect(reload).toHaveBeenCalled()
   })
 })
@@ -60,29 +61,27 @@ describe('Enter in the confirmation input', () => {
     expect(erase).toHaveBeenCalledOnce()
   })
   it('a failing export is reported, not thrown', async () => {
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     openWipeFlow({ db: {}, onExport: async () => { throw new Error('boom') }, erase: vi.fn() })
     document.querySelector('[data-wipe="export"]').click()
-    await new Promise((r) => setTimeout(r, 10))
-    expect(alertSpy).toHaveBeenCalled()
+    expect(await answerAsk()).toContain('boom')
   })
 })
 
 describe('erasing in a family', () => {
   it('leaves the family first, then wipes', async () => {
     const leave = vi.fn(async () => { order.push('leave'); return 'left' })
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     await eraseEverything({ db: {}, reload: () => order.push('reload'), leave })
     expect(order).toEqual(['leave', 'wipe', 'wiped', 'reload'])
-    expect(alertSpy).not.toHaveBeenCalled()
+    expect(askOpen()).toBe(false)
   })
   it('offline: still wipes, and says to remove the phone from another device', async () => {
     const leave = vi.fn(async () => 'failed')
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
     const reload = vi.fn()
-    await eraseEverything({ db: {}, reload, leave })
+    const done = eraseEverything({ db: {}, reload, leave })
+    expect(await answerAsk()).toContain('rimuovilo da un altro telefono')
+    expect(reload).not.toHaveBeenCalled() // the message is read first
+    await done
     expect(order).toEqual(['wipe', 'wiped'])
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('rimuovilo da un altro telefono'))
     expect(reload).toHaveBeenCalled()
   })
   it('the flow hands its leave step to the eraser', () => {

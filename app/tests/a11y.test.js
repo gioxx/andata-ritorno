@@ -10,6 +10,7 @@ const { openEditItem, openModal } = await import('../src/ui/dialogs.js')
 const { openViewer, initViewer } = await import('../src/ui/viewer.js')
 const { errorMessage } = await import('../src/ui/model.js')
 const { t } = await import('../src/i18n.js')
+const { answerAsk } = await import('./helpers/ask.js')
 
 beforeAll(() => {
   // jsdom has no <dialog> modality: model show/close closely enough for the helper. Like browsers,
@@ -128,19 +129,18 @@ describe('dialogs', () => {
 })
 
 describe('delete confirmation', () => {
-  it('deletes the selection only after confirm() says yes', () => {
+  it('deletes the selection only after the user says yes', async () => {
     setStore([mk('a')])
     store.selected.add('a')
     const root = mount()
     renderApp(root, store)
-    const confirmSpy = vi.spyOn(window, 'confirm')
-    confirmSpy.mockReturnValueOnce(false)
     root.querySelector('[data-act="del"]').click()
+    expect(await answerAsk(false)).toBe(t('render.confirmDelete'))
+    await new Promise((r) => setTimeout(r, 10))
     expect(deleteSelected).not.toHaveBeenCalled()
-    confirmSpy.mockReturnValueOnce(true)
     root.querySelector('[data-act="del"]').click()
-    expect(confirmSpy).toHaveBeenCalledWith(t('render.confirmDelete'))
-    expect(deleteSelected).toHaveBeenCalledTimes(1)
+    await answerAsk(true)
+    await vi.waitFor(() => expect(deleteSelected).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -201,10 +201,9 @@ describe('viewer', () => {
     v.querySelector('[data-v="rotate"]').click()
     expect(v.querySelector('[aria-live="polite"][data-live="state"]').textContent).toBe(t('viewer.pending'))
     expect(v.querySelector('[data-v="next"]').disabled).toBe(true)
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rotateAndEdit.mockResolvedValueOnce(new Error('rotate-missing'))
     v.querySelector('[data-v="save"]').click()
-    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(t('rotate.missingPhoto')))
+    expect(await answerAsk()).toBe(t('rotate.missingPhoto'))
     expect(rotateAndEdit).toHaveBeenCalledWith('a', {}, 1)
     expect(v.classList.contains('pending')).toBe(true) // still pending: retry or cancel
     rotateAndEdit.mockResolvedValueOnce(null)

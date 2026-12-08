@@ -4,6 +4,7 @@ import { store, addTab, renameTab, reorderTabs, removeTab } from '../store.js'
 import { hooks } from './render.js'
 import { reportError, openModal } from './dialogs.js'
 import { t, onLangChange } from '../i18n.js'
+import { askConfirm } from './ask.js'
 
 let dom = null
 let nodes = []
@@ -92,7 +93,7 @@ async function manage(which) {
     } else if (which === 'mgrDel') {
       const tab = store.tabs[tabIndex()]
       const n = store.items.filter((it) => it.tabId === mgrTabId).length
-      if (n && !confirm(t('tabs.confirmDelete', { name: tab.name, n }))) return
+      if (n && !(await askConfirm(t('tabs.confirmDelete', { name: tab.name, n }), { ok: t('common.delete'), danger: true }))) return
       await removeTab(mgrTabId)
       d.mgr.close()
       return

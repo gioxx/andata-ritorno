@@ -120,8 +120,8 @@ export function failureRow(f, extra = '') {
  * A tapped button value is only final once confirmed. 'secondary' (partial import) needs the
  * user's yes; returns undefined when declined so the dialog stays open and nothing is chosen.
  */
-export function confirmedChoice(choice, confirmFn) {
-  if (choice === 'secondary' && !confirmFn()) return undefined
+export async function confirmedChoice(choice, confirmFn) {
+  if (choice === 'secondary' && !(await confirmFn())) return undefined
   return choice
 }
 

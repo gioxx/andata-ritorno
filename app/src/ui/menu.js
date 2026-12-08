@@ -22,6 +22,7 @@ import { familyMenuHtml } from './familyMenu.js'
 import { familyHooks, openCodeDialog, openDevices, openKit, openLeave, openRenew, leaveBeforeWipe } from './familyDialogs.js'
 import { downloadIcon, uploadIcon, layersIcon, tagsIcon, todoIcon, monitorIcon, sunIcon, moonIcon, smartphoneIcon, uninstallIcon, eraseIcon, shieldIcon, guideIcon, statsIcon, closeIcon } from './icons.js'
 import { statsOn, setStatsOn, markNoticeSeen } from '../stats.js'
+import { showAlert, askConfirm } from './ask.js'
 import { backupInfoLine, persistLine, removeTodo, failureRow, exportErrorMessage } from './model.js'
 
 let dlg = null
@@ -173,7 +174,7 @@ export async function runExport({ includeKit } = {}) {
   const now = new Date()
   let result, saved = 0
   // In a family, the recovery kit goes in only if the user says so (the moving page always wants it).
-  if (includeKit === undefined) includeKit = !!(await familyKitOf(db).catch(() => null)) && confirm(t('export.askKit'))
+  if (includeKit === undefined) includeKit = !!(await familyKitOf(db).catch(() => null)) && await askConfirm(t('export.askKit'), { ok: t('export.withKit'), cancel: t('export.withoutKit') })
   try {
     // Exclusive: a move during the export would be counted, then zeroed with the counter.
     result = await withBusy(() => runExclusive(async () => {
@@ -181,13 +182,13 @@ export async function runExport({ includeKit } = {}) {
       return exportBackup(db, { now, includeKit })
     }))
   } catch (e) {
-    alert(exportErrorMessage(e, store))
+    await showAlert(exportErrorMessage(e, store))
     return false
   }
   if (result === 'cancelled') return false
   // A download can be refused or dismissed without the page knowing: only the user can say it is there.
   if (result === 'downloaded') {
-    const found = confirm(t(currentPlatform() === 'ios' ? 'menu.fileSavedIos' : 'menu.fileSaved', { name: backupFileName(now) }))
+    const found = await askConfirm(t(currentPlatform() === 'ios' ? 'menu.fileSavedIos' : 'menu.fileSaved', { name: backupFileName(now) }), { ok: t('menu.fileFound'), cancel: t('menu.fileMissing') })
     if (!found) return false
     // The file is there even if recording it failed.
     try { await runExclusive(() => markBackupDone(db, now, saved)) } catch (e) { reportError(e); return true }

@@ -8,6 +8,8 @@ import { menuIcon, trashIcon, checkIcon, pencilIcon, zoomInIcon, cameraIcon, pas
 import { canShowPaste } from './clipboard.js'
 import { reportError, askCategory } from './dialogs.js'
 import { t } from '../i18n.js'
+import { askConfirm } from './ask.js'
+import { tick } from './haptics.js'
 import { esc } from './esc.js'
 import { keepFocus, noteActivator } from './focus.js'
 import { renderSyncLine, paintSyncLine } from './syncLine.js'
@@ -160,9 +162,9 @@ function wire(root) {
       case 'clear': return clearSelection()
       case 'categorize': return act(categorize)
       case 'toggleTags': return setShowTags(!store.showTags)
-      case 'toSchool': return act(() => move('school'))
-      case 'toHome': return act(() => move('home'))
-      case 'del': if (confirm(t('render.confirmDelete'))) return act(deleteSelected)
+      case 'toSchool': tick('medium'); return act(() => move('school'))
+      case 'toHome': tick('medium'); return act(() => move('home'))
+      case 'del': return act(async () => { if (await askConfirm(t('render.confirmDelete'), { ok: t('common.delete'), danger: true })) { tick('medium'); await deleteSelected() } })
     }
   })
 }
@@ -205,7 +207,7 @@ function wireLongPress(root) {
     fired = false; x = e.clientX; y = e.clientY
     noteActivator(hit.el.querySelector('.pick') ?? hit.el) // the viewer / manager returns focus here
     cancel()
-    timer = setTimeout(() => { fired = true; act(() => hit.run(hit.el)) }, LONG_PRESS_MS)
+    timer = setTimeout(() => { fired = true; tick(); act(() => hit.run(hit.el)) }, LONG_PRESS_MS)
   })
   root.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) cancel() })
   // On document: after a long-press a modal opens and the release lands outside root.

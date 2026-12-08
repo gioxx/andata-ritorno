@@ -4,6 +4,7 @@ import { App } from '@capacitor/app'
 import { SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
 
 /**
  * What the Android back button does first: close the dialog on top (as Esc would), go back in
@@ -61,6 +62,11 @@ export async function shareFile(file, title) {
     if (/cancel/i.test(String(e?.message))) throw new DOMException('Share cancelled', 'AbortError')
     throw e
   }
+}
+
+/** A short tap of the vibration motor: 'light' for picks and drags, 'medium' for a done action. */
+export function haptic(kind = 'light') {
+  Haptics.impact({ style: kind === 'medium' ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {})
 }
 
 export function initNative() {

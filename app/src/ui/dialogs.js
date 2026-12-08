@@ -10,6 +10,7 @@ import { esc } from './esc.js'
 import { sinceText } from './since.js'
 import { t, onLangChange } from '../i18n.js'
 import { resolve, lastActivator, locator, keepFocus } from './focus.js'
+import { showAlert } from './ask.js'
 
 
 // ---- Shared modal behaviour -------------------------------------------------------------
@@ -298,7 +299,7 @@ export function openEditItem(id) {
       setPreview(pending.blob) // a rotation already chosen applies to this new photo
       d.editPhoto.textContent = t('dialogs.changeAgain')
     } catch (e) {
-      if (e?.message === 'not-an-image') alert(t('add.skipped', { n: 1 }))
+      if (e?.message === 'not-an-image') showAlert(t('add.skipped', { n: 1 }))
       else reportError(e)
     }
   })
@@ -319,8 +320,7 @@ export function openEditItem(id) {
   openModal(d.edit, { focus: d.edit.querySelector('h3') })
 }
 
-/** Single place where a failed action reaches the user. */
+/** Single place where a failed action reaches the user. Resolves once the message is closed. */
 export function reportError(e) {
-  if (e?.name === 'QuotaExceededError') alert(t('dialogs.quota'))
-  else alert(errorMessage(e, store))
+  return showAlert(e?.name === 'QuotaExceededError' ? t('dialogs.quota') : errorMessage(e, store))
 }

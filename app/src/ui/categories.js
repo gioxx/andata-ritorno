@@ -8,6 +8,7 @@ import { arrowUpIcon, arrowDownIcon, closeSmallIcon } from './icons.js'
 import { reportError, setManageCategories, openModal } from './dialogs.js'
 import { keepFocus } from './focus.js'
 import { t, onLangChange } from '../i18n.js'
+import { askConfirm } from './ask.js'
 
 let dom = null
 let nodes = []
@@ -93,7 +94,7 @@ async function run(act, id) {
       const cat = store.categories.find((c) => c.id === id)
       if (!cat) return
       const n = store.items.filter((it) => it.category === id).length
-      if (n && !confirm(t('category.delete.confirm', { name: categoryName(cat), n }))) return
+      if (n && !(await askConfirm(t('category.delete.confirm', { name: categoryName(cat), n }), { ok: t('common.delete'), danger: true }))) return
       await removeCategory(id)
     }
   } catch (e) {

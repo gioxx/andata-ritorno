@@ -25,6 +25,7 @@ import { desktopGate } from './ui/desktop.js';
 import { initIosBanner } from './ui/iosBanner.js';
 import { registerSW } from 'virtual:pwa-register';
 import { initUpdateToast } from './ui/updateToast.js';
+import { initSheets } from './ui/sheet.js';
 import { initInstall } from './install.js';
 import { initInstallStrip } from './ui/installStrip.js';
 import { initStatsNotice } from './ui/statsNotice.js';
@@ -43,6 +44,7 @@ if (isNative()) {
 }
 // How often an open app looks for the family's changes by itself.
 const POLL_MS = 60 * 1000;
+initSheets(); // dialogs are bottom sheets on phones: drag them down to close
 const root = document.getElementById('app');
 const route = routeOf(location.pathname, location.hash, location.search);
 // iOS Safari outside the installed app: its storage is not the app's.
