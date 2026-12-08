@@ -112,7 +112,7 @@ jobs:
           cat > notes.md <<EOF
           ## A/R $VERSION per Android
 
-          Pacchetto di installazione (APK) di A/R per Android, distribuito al di fuori di Google Play.
+          Pacchetto di installazione (APK) di A/R per Android.
 
           - **Installazione:** scaricare \`AR.apk\` dal telefono e aprirlo. Istruzioni complete: https://ar.gxware.org/android/
           - **Aggiornamenti:** l'app installata rileva le versioni successive pubblicate qui e le propone automaticamente.
@@ -127,7 +127,7 @@ jobs:
 
           ## A/R $VERSION for Android
 
-          Installation package (APK) of A/R for Android, distributed outside Google Play.
+          Installation package (APK) of A/R for Android.
 
           - **Installation:** download \`AR.apk\` on the phone and open it. Full instructions: https://ar.gxware.org/en/android/
           - **Updates:** the installed app detects later versions published here and offers them automatically.
