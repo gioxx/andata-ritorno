@@ -12,7 +12,8 @@ describe('app links', () => {
     const [entry] = await res.json();
     expect(entry.relation).toContain('delegate_permission/common.handle_all_urls');
     expect(entry.target.package_name).toBe('org.gxware.ar');
-    expect(entry.target.sha256_cert_fingerprints[0]).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    expect(entry.target.sha256_cert_fingerprints).toHaveLength(2); // Play app signing, debug
+    for (const f of entry.target.sha256_cert_fingerprints) expect(f).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   });
 
   it('serves the iOS association file, for invite and licence links only', async () => {

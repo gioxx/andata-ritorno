@@ -4,9 +4,11 @@
 // Only these paths go to the app: everything else (the app itself, /unlock after a payment) stays web.
 export const APP_LINK_PATHS = ['/join', '/licence'];
 
-// SHA-256 of the certificates that sign the Android app. The fixed debug key (app/android/app/debug.p12)
-// for test builds; add the Play App Signing key here once the app is on Google Play.
+// SHA-256 of the certificates that sign the Android app: Google Play's app signing key (Play
+// Console > App integrity > App signing; installs from Play) and the fixed debug key
+// (app/android/app/debug.p12; test builds). Not the upload key: Play re-signs what we upload.
 const ANDROID_CERTS = [
+  'FB:70:47:E8:D1:D6:19:B6:93:D9:C2:71:6C:5E:EE:9F:22:31:67:EE:07:C7:37:5D:7F:96:88:E3:A1:EB:7C:76',
   '15:BE:B5:B6:C4:AC:96:98:56:F6:81:E8:1F:45:6B:7D:80:D0:ED:DD:08:F9:DD:F8:EA:16:67:C2:CF:70:11:81',
 ];
 const ANDROID_PACKAGE = 'org.gxware.ar';
