@@ -356,3 +356,9 @@ html.native body { -webkit-user-select: none; user-select: none; -webkit-touch-c
 html.native :is(input, textarea, [contenteditable], .kitText, .unlockCode) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.native button:not(:disabled):active { transform: scale(.97); transition: transform .08s ease-out; }
 @media (prefers-reduced-motion: reduce) { html.native button:active { transform: none; } }
+/* Content scrolling up fades out under the status bar instead of sliding under its icons. */
+html.native body::before { content: ''; position: fixed; z-index: 5; top: 0; left: 0; right: 0; pointer-events: none;
+  height: calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 16px);
+  background: linear-gradient(to bottom, var(--surface) calc(100% - 16px), color-mix(in srgb, var(--surface) 0%, transparent)); }
+/* In a family the sync line sticks there with its own solid strip: no fade over its text. */
+html.native.in-family body::before { height: var(--safe-area-inset-top, env(safe-area-inset-top)); background: var(--surface); }
