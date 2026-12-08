@@ -1,3 +1,4 @@
+import { initSplash, revealApp } from './ui/splash.js';
 import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
@@ -45,6 +46,7 @@ if (isNative()) {
 // How often an open app looks for the family's changes by itself.
 const POLL_MS = 60 * 1000;
 initSheets(); // dialogs are bottom sheets on phones: drag them down to close
+initSplash(); // store app: the launch splash stays until the first screen is drawn
 const root = document.getElementById('app');
 const route = routeOf(location.pathname, location.hash, location.search);
 // iOS Safari outside the installed app: its storage is not the app's.
@@ -60,6 +62,7 @@ if (route.page === 'unlock') {
   await desktopGate(root);
   await startApp();
 }
+revealApp();
 
 async function startApp() {
   // Ask the browser not to evict our data; never throws, the answer is not needed.
@@ -107,6 +110,7 @@ async function startApp() {
     onLangChange(() => draw(true)); // dialogs rebuild themselves lazily
     await seedSyncStatus(db); // before the first draw: no backup nag flashing on a family device
     await load(db);
+    revealApp(); // the first screen is drawn: the launch splash can go
     // Banner steps move to the welcome screen once dismissed: force a redraw (it keeps the typed name).
     initIosBanner({ onDismiss: () => draw(true) });
     initInstallStrip();

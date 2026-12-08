@@ -10,5 +10,6 @@
       "insetsHandling": "css",
       "initialViewportFitValueHint": "cover"
     }
-  }
+  },
+  "backgroundColor": "#d96f4f"
 }

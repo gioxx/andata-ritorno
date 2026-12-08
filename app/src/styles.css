@@ -418,3 +418,21 @@ dialog button.danger-fill { background: var(--danger); color: #fff; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   dialog:not(#menu, .busy), dialog:not(#menu)::backdrop { transition: none; }
 }
+
+/* ---- Store app launch: the page's copy of the system splash, then a zoom into the app ---- */
+#splash { display: none; }
+html.native #splash { display: flex; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; background: #d96f4f; }
+/* Same size as the system one: Android's icon is 240dp with the shirt 180/432 of it; iOS fills the
+   screen's long side with a 2732px image whose shirt is 450px wide. */
+html.native #splash svg { width: 100px; height: auto; transform: translateY(2px); }
+html.ios #splash svg { width: calc(100vmax * 450 / 2732); }
+html.splash-out #splash { animation: splash-fade .52s cubic-bezier(.4, 0, .2, 1) forwards; pointer-events: none; }
+html.splash-out #splash svg { animation: splash-zoom .52s cubic-bezier(.5, 0, .2, 1) forwards; }
+html.splash-out #app { animation: app-in .5s .08s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes splash-fade { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes splash-zoom { 0% { transform: translateY(2px) scale(1); } 20% { transform: translateY(2px) scale(.88); } 100% { transform: translateY(2px) scale(6); } }
+@keyframes app-in { from { transform: scale(.94); opacity: .5; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html.splash-out #splash { animation-duration: .25s; }
+  html.splash-out #splash svg, html.splash-out #app { animation: none; }
+}
