@@ -19,6 +19,7 @@ import { menuFooter } from './about.js'
 import { getFamily } from '../sync/family.js'
 import { syncStatus, syncNow, subscribeSync, isProgressOnly } from '../sync/engine.js'
 import { familyMenuHtml } from './familyMenu.js'
+import { noteManualSync } from './syncLine.js'
 import { familyHooks, openCodeDialog, openDevices, openKit, openLeave, openRenew, leaveBeforeWipe } from './familyDialogs.js'
 import { downloadIcon, uploadIcon, layersIcon, tagsIcon, todoIcon, monitorIcon, sunIcon, moonIcon, smartphoneIcon, uninstallIcon, eraseIcon, shieldIcon, guideIcon, statsIcon, closeIcon } from './icons.js'
 import { statsOn, setStatsOn, markNoticeSeen } from '../stats.js'
@@ -101,7 +102,7 @@ async function openMenu() {
   if (!dlg.open) openModal(dlg)
 }
 
-const menuHtml = () => `<h3>${t('menu.title')} <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
+const menuHtml = () => `<h3 class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>${t('app.name')}</span> <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
     <h4>${t('menu.family')}</h4>
     <div id="familySection"></div>
     <details id="backupSection" open><summary><h4>${t('menu.backup')}</h4></summary>
@@ -152,7 +153,7 @@ function build() {
     dlg.close()
     const run = { close: () => {}, export: () => runExport(), import: () => pickImportFile(db), tabs: () => openTabManager(), categories: openCategoryManager, todo: openTodo, install: runInstall, uninstall: () => openUninstallSteps(), guide: () => openExternal(getLang() === 'it' ? 'https://ar.gxware.org/guida/' : 'https://ar.gxware.org/en/guide/'), privacy: () => openExternal(`${PRIVACY_URL}?lang=${getLang() === 'it' ? 'it' : 'en'}`), wipe: () => openWipeFlow({ db, onExport: () => runExport(), leave: leaveBeforeWipe }),
       unlock: () => openPayment(import.meta.env.VITE_STRIPE_LINK_FAMILY), code: openCodeDialog, 'invite-have': () => familyHooks.onJoinInvite(),
-      restore: () => familyHooks.onRestore(), licence: () => familyHooks.onLicence(), sync: () => syncNow('menu'), devices: openDevices,
+      restore: () => familyHooks.onRestore(), licence: () => familyHooks.onLicence(), sync: () => { noteManualSync(); syncNow('menu') }, devices: openDevices,
       kit: () => openKit(), renew: () => openRenew(), leave: openLeave }[item.dataset.menu]
     Promise.resolve(run()).catch(reportError)
   })

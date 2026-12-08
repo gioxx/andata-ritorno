@@ -1,5 +1,6 @@
-// Sync status bar under the tabs (status line, progress) and pull-to-refresh. It exists only on
-// a device in a family.
+// Sync status banner (status line, progress) and pull-to-refresh. They exist only on a device in a
+// family. The banner floats under the header and shows only when there is something to say: a sync
+// the user asked for, photos in transit, changes from another phone, offline, an error.
 import { t } from '../i18n.js'
 import { syncStatus } from '../sync/engine.js'
 import { esc } from './esc.js'
@@ -13,6 +14,77 @@ export const enableSyncLine = (on) => {
   active = !!on
   document.documentElement.classList.toggle('in-family', active) // gates the family-only CSS
   if (active) liveRegion() // in place before its first message, or that one would not be read
+  else { flashUntil = 0; manual = false; prevStatus = null; updateBanner() }
+}
+
+const FLASH_MS = 3000
+let manual = false // the user asked for this sync (pull, tap): show it running and say when done
+let flashUntil = 0
+let prevStatus = null
+let flashTimer = null
+let tapHandler = () => {}
+
+/** The next sync is one the user asked for. */
+export const noteManualSync = () => { manual = true }
+/** What a tap on the banner does (sync now). */
+export const setBannerTap = (fn) => { tapHandler = fn }
+
+const PHOTO_PHASES = new Set(['upload-photos', 'download-photos'])
+
+/**
+ * Should the banner show? Pure: the caller keeps `flashUntil` and `manual` for the next call.
+ * @param {{status:any, prev:any, manual:boolean, now:number, flashUntil:number}} a
+ * @returns {{show:boolean, flashUntil:number, manual:boolean}}
+ */
+export function bannerDecision({ status, prev, manual: asked, now, flashUntil: until }) {
+  if (status.state === 'removed' || status.state === 'error') return { show: true, flashUntil: until, manual: false }
+  const p = syncProgress(status)
+  const running = status.state === 'syncing' || !!p
+  if (running) return { show: asked || (!!p && PHOTO_PHASES.has(p.phase)), flashUntil: until, manual: asked }
+  const finished = !!prev && status.lastSyncAt && status.lastSyncAt !== prev.lastSyncAt
+  const news = status.lastChanges?.count > 0 || status.movedOrphans > 0
+  const wentOffline = status.state === 'offline' && prev?.state !== 'offline'
+  if ((finished && (asked || news)) || wentOffline || (asked && status.state === 'offline')) {
+    return { show: true, flashUntil: now + FLASH_MS, manual: false }
+  }
+  return { show: until > now, flashUntil: until, manual: asked && !finished }
+}
+
+/** The floating banner; made on first use, kept across screen redraws so it can slide in and out. */
+function bannerEl() {
+  let el = document.getElementById('syncbanner')
+  if (!el) {
+    el = document.createElement('div')
+    el.id = 'syncbanner'
+    el.className = 'syncbanner'
+    el.addEventListener('click', (e) => { if (e.target.closest('.syncline')) tapHandler() })
+    document.body.append(el)
+  }
+  return el
+}
+
+/** Show, refresh or hide the banner for the current status. */
+function updateBanner() {
+  const el = document.getElementById('syncbanner')
+  if (!active) { if (el) { el.classList.remove('show'); el.inert = true } return }
+  const now = Date.now()
+  const d = bannerDecision({ status: syncStatus, prev: prevStatus, manual, now, flashUntil })
+  prevStatus = { state: syncStatus.state, lastSyncAt: syncStatus.lastSyncAt }
+  manual = d.manual
+  flashUntil = d.flashUntil
+  const b = bannerEl()
+  const bar = b.querySelector('.syncbar')
+  if (bar) patchBar(bar) // in place: the button (and its focus) stays; also while it slides away
+  else if (d.show) b.innerHTML = renderSyncLine()
+  if (d.show) {
+    b.classList.add('show')
+    b.inert = false
+  } else {
+    b.classList.remove('show')
+    b.inert = true // its button stays out of reach while hidden
+  }
+  clearTimeout(flashTimer)
+  if (flashUntil > now) flashTimer = setTimeout(updateBanner, flashUntil - now + 20)
 }
 
 /** "5 min ago" style wording; calendar days from yesterday on. */
@@ -109,37 +181,42 @@ export function renderSyncLine() {
   return `<div class="syncbar" aria-busy="${busy()}"><button type="button" class="syncline${syncStatus.state === 'removed' ? ' removed' : ''}" data-act="syncLine">${esc(text)}</button>${p ? progressHtml(p) : ''}</div>`
 }
 
-/** After the bar is in the DOM: the fill width, and the phase said aloud when it changed. */
-export function paintSyncLine(root) {
-  const p = active ? syncProgress(syncStatus) : null
-  const fill = root.querySelector('.syncbar .track:not(.indeterminate) > i')
-  if (fill && p) fill.style.width = `${Math.round((100 * Math.min(p.done, p.total)) / p.total)}%`
-  announce(p)
-}
-
-/** A progress tick: update the bar in place (the line's button, and its focus, stay). */
-export function patchSyncLine(root) {
-  const bar = root.querySelector('.syncbar')
-  if (!bar) return announce(null)
-  const p = syncProgress(syncStatus)
+/** Bring a bar already on screen up to the current status. */
+function patchBar(bar) {
+  const line = bar.querySelector('.syncline')
+  const text = syncLineText(syncStatus, new Date(), syncStatus.deviceNames) || t('sync.syncing')
+  if (line.textContent !== text) line.textContent = text
+  line.classList.toggle('removed', syncStatus.state === 'removed')
   bar.setAttribute('aria-busy', String(busy()))
+  const p = syncProgress(syncStatus)
   const old = bar.querySelector('.syncprog')
   const track = old?.querySelector('.track')
   if (!p) old?.remove()
   else if (track && track.classList.contains('indeterminate') === !determinate(p)) {
-    const text = progressText(p)
-    track.setAttribute('aria-label', text)
+    const label = progressText(p)
+    track.setAttribute('aria-label', label)
     if (determinate(p)) {
       track.setAttribute('aria-valuemax', String(p.total))
       track.setAttribute('aria-valuenow', String(Math.min(p.done, p.total)))
     }
-    old.querySelector('.syncphase').textContent = text
+    old.querySelector('.syncphase').textContent = label
   } else {
     old?.remove()
     bar.insertAdjacentHTML('beforeend', progressHtml(p))
   }
-  paintSyncLine(root)
 }
+
+/** After a redraw or a status change: the banner shown or hidden, its fill width, the phase said aloud. */
+export function paintSyncLine(_root) {
+  updateBanner()
+  const p = active ? syncProgress(syncStatus) : null
+  const fill = document.querySelector('#syncbanner .track:not(.indeterminate) > i')
+  if (fill && p) fill.style.width = `${Math.round((100 * Math.min(p.done, p.total)) / p.total)}%`
+  announce(p)
+}
+
+/** A progress tick: same as a status change (the banner lives outside the redrawn screen). */
+export const patchSyncLine = paintSyncLine
 
 const PATCH_MS = 100 // at most 10 repaints a second, however fast the counters move
 let patchTimer = null

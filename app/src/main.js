@@ -6,7 +6,7 @@ import { openDb, setVersionChangeHandler, onMembershipElsewhere } from './db.js'
 import { getFamily } from './sync/family.js';
 import { createApi } from './sync/api.js';
 import { initSync, syncNow, subscribeSync, isProgressOnly, seedSyncStatus } from './sync/engine.js';
-import { enableSyncLine, initPullToRefresh, scheduleSyncLinePatch } from './ui/syncLine.js';
+import { enableSyncLine, initPullToRefresh, scheduleSyncLinePatch, noteManualSync, setBannerTap } from './ui/syncLine.js';
 import { store, load, subscribe, addTab } from './store.js';
 import { renderApp, hooks } from './ui/render.js';
 import { renderWelcome } from './ui/welcome.js';
@@ -125,6 +125,7 @@ async function startApp() {
       inFamily = true;
       enableSyncLine(true);
       hooks.onSyncLine = () => syncNow('line');
+      setBannerTap(() => { noteManualSync(); syncNow('line') });
       await initSync({ db, api });
       if (!wired) {
         wired = true;
@@ -134,7 +135,7 @@ async function startApp() {
           document.documentElement.classList.toggle('in-family', inFamily);
           draw();
         });
-        initPullToRefresh(document.scrollingElement ?? document.documentElement, () => syncNow('pull'));
+        initPullToRefresh(document.scrollingElement ?? document.documentElement, () => { noteManualSync(); return syncNow('pull') });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); });
         // While the app is on screen, another phone's changes show up within POLL_MS on their own.
         setInterval(() => { if (inFamily && document.visibilityState === 'visible' && navigator.onLine !== false) syncNow('poll'); }, POLL_MS);
@@ -143,7 +144,7 @@ async function startApp() {
       syncNow('start');
     };
     // The engine stays up but idle: with no family its run resets the status and touches nothing.
-    const stopSync = () => { inFamily = false; hooks.onSyncLine = () => {}; syncNow('menu'); draw(); };
+    const stopSync = () => { inFamily = false; hooks.onSyncLine = () => {}; setBannerTap(() => {}); syncNow('menu'); draw(); };
     initFamilyUi({ db, api, onEntered: startSync, onLeft: stopSync, onExport: () => runExport() });
     if (await getFamily(db)) await startSync();
     // Opened from an invite or a licence link: its screen goes over the app (or the welcome screen).

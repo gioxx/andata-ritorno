@@ -4,7 +4,7 @@ import { getPhoto } from '../db.js'
 import { store, knownCategoryIds, setShowTags, setCurrentTab, selectToggle, selectSection, clearSelection, move, moveBack, deleteSelected, categorizeSelected, toggleFilter, clearFilter } from '../store.js'
 import { visibleItems, usableFilters, effectiveCategory, UNCATEGORISED } from './filter.js'
 import { categoryName } from '../categories.js'
-import { menuIcon, trashIcon, checkIcon, pencilIcon, zoomInIcon, cameraIcon, pasteIcon, tagIcon, filterIcon, chipCloseIcon } from './icons.js'
+import { menuIcon, trashIcon, checkIcon, pencilIcon, zoomInIcon, cameraIcon, pasteIcon, tagIcon, filterIcon, chipCloseIcon, schoolIcon, homeIcon, plusIcon, alertIcon } from './icons.js'
 import { canShowPaste } from './clipboard.js'
 import { reportError, askCategory } from './dialogs.js'
 import { t } from '../i18n.js'
@@ -13,7 +13,7 @@ import { tick } from './haptics.js'
 import { showSnack } from './snackbar.js'
 import { esc } from './esc.js'
 import { keepFocus, noteActivator } from './focus.js'
-import { renderSyncLine, paintSyncLine } from './syncLine.js'
+import { paintSyncLine } from './syncLine.js'
 import { syncStatus } from '../sync/engine.js'
 
 /** Later tasks assign their actions here. */
@@ -64,7 +64,7 @@ function tile(i, moved, categories) {
 }
 
 function section(loc, title, cls, list, categories) {
-  return `<section class="${cls}"><h2><span>${title}</span><button class="count" data-section="${loc}" aria-label="${t('render.selectAll', { n: list.length })}">${list.length}</button></h2>
+  return `<section class="${cls}"><h2><span class="sec"><i class="secic" aria-hidden="true">${loc === 'school' ? schoolIcon : homeIcon}</i>${title}</span><button class="count" data-section="${loc}" aria-label="${t('render.selectAll', { n: list.length })}">${list.length}</button></h2>
     <div class="grid">${list.length
       ? list.map((i) => tile(i, lastLocation.has(i.id) && lastLocation.get(i.id) !== i.location, categories)).join('')
       : `<div class="empty">${t('render.empty')}</div>`}</div></section>`
@@ -118,17 +118,21 @@ export function renderApp(root, s = store) {
   const n = syncStatus.member ? 0 : s.unsaved
   const cats = s.categories ?? []
   const banner = n
-    ? `<div class="unsaved"><span>⚠ ${t('render.unsaved', { n })}</span><button data-act="export">${t('render.export')}</button></div>`
+    ? `<div class="unsaved">${alertIcon}<span>${t('render.unsaved', { n })}</span><button data-act="export">${t('render.export')}</button></div>`
     : ''
   keepFocus(root, () => { root.innerHTML = `<header>
-      <div class="row1"><h1>${t('app.name')}</h1>${tagToggle(s)}<button class="menu" data-act="menu" aria-label="${t('render.menu')}">${menuIcon}</button></div>
-      <nav class="chips" aria-label="${t('render.tabs')}">${s.tabs.map((tb) => `<button class="chip${tb.id === s.currentTabId ? ' on' : ''}" data-tab="${esc(tb.id)}"${tb.id === s.currentTabId ? ' aria-current="true"' : ''}>${esc(tb.name)}</button>`).join('')}<button class="chip add" data-act="addTab" aria-label="${t('render.addTab')}">+</button></nav>${tagRow(tabItems, s)}
-    </header>${renderSyncLine()}
-    <main>${banner}${section('school', `🏫 ${t('loc.school')}`, 'school', items.filter((i) => i.location === 'school'), cats)}${section('home', `🏠 ${t('loc.home')}`, 'home', items.filter((i) => i.location === 'home'), cats)}</main>
+      <h1 class="sr">${t('app.name')}</h1>
+      <div class="appbar"><nav class="chips" aria-label="${t('render.tabs')}">${s.tabs.map((tb) => `<button class="chip${tb.id === s.currentTabId ? ' on' : ''}" data-tab="${esc(tb.id)}"${tb.id === s.currentTabId ? ' aria-current="true"' : ''}>${esc(tb.name)}</button>`).join('')}<button class="chip add" data-act="addTab" aria-label="${t('render.addTab')}">${plusIcon}</button></nav>${tagToggle(s)}<button class="menu" data-act="menu" aria-label="${t('render.menu')}">${menuIcon}</button></div>${tagRow(tabItems, s)}
+    </header>
+    <main>${banner}${section('school', t('loc.school'), 'school', items.filter((i) => i.location === 'school'), cats)}${section('home', t('loc.home'), 'home', items.filter((i) => i.location === 'home'), cats)}</main>
     <footer class="bar">${bar(sel, cats.length > 0)}</footer>` })
   root.querySelector('.chips').scrollLeft = chipsScroll
   const tags = root.querySelector('.tags')
   if (tags) tags.scrollLeft = tagsScroll
+  const header = root.querySelector('header')
+  if (header) {
+    placeUnderHeader(header)
+  }
   paintSyncLine(root)
 
   lastLocation = new Map(s.items.map((i) => [i.id, i.location]))
@@ -143,6 +147,8 @@ function wire(root) {
   wired.add(root)
   wireLongPress(root)
   wireTabSwipe(root)
+  // A shadow under the app bar once the list scrolls beneath it.
+  addEventListener('scroll', () => { const h = root.querySelector('header'); if (h) placeUnderHeader(h) }, { passive: true })
   root.addEventListener('click', (e) => {
     const el = e.target.closest('[data-tab],[data-tag],[data-tagclear],[data-view],[data-id],[data-section],[data-act]')
     if (!el) return
@@ -169,6 +175,13 @@ function wire(root) {
       case 'del': return act(async () => { if (await askConfirm(t('render.confirmDelete'), { ok: t('common.delete'), danger: true })) { tick('medium'); await deleteSelected() } })
     }
   })
+}
+
+/** Floating things (sync banner, pull indicator) sit under the app bar's bottom edge on screen. */
+function placeUnderHeader(header) {
+  const bottom = Math.max(0, Math.round(header.getBoundingClientRect().bottom))
+  document.documentElement.style.setProperty('--header-h', `${bottom}px`)
+  header.classList.toggle('scrolled', scrollY > 4)
 }
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
