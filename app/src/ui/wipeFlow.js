@@ -1,6 +1,7 @@
 // "Delete all data": explain, offer a backup, then require the typed word. Nothing is erased
 // before the last button, and that button stays disabled until the word matches exactly.
 import { t } from '../i18n.js'
+import { showAlert } from './ask.js'
 import { store, runExclusive } from '../store.js'
 import { wipeAll } from '../wipe.js'
 import { reportError, openModal } from './dialogs.js'
@@ -30,9 +31,9 @@ export async function eraseEverything({ db, reload = () => location.reload(), le
       left = await leave().catch(() => 'failed')
       await runExclusive(() => wipeAll({ db, onBlocked: () => setBusyMessage(t('wipe.blocked')) }))
     })
-    if (left === 'failed') alert(t('wipe.leaveFailed'))
+    if (left === 'failed') await showAlert(t('wipe.leaveFailed'))
   } catch {
-    reportError(new Error('wipe-failed'))
+    await reportError(new Error('wipe-failed'))
   }
   reload() // welcome screen after success; after a failure the closed connection is reopened
 }

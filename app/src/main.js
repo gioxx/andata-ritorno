@@ -1,3 +1,4 @@
+import { initSplash, revealApp } from './ui/splash.js';
 import '@fontsource/plus-jakarta-sans/500.css';
 import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
@@ -6,7 +7,7 @@ import { openDb, setVersionChangeHandler, onMembershipElsewhere } from './db.js'
 import { getFamily } from './sync/family.js';
 import { createApi } from './sync/api.js';
 import { initSync, syncNow, subscribeSync, isProgressOnly, seedSyncStatus } from './sync/engine.js';
-import { enableSyncLine, initPullToRefresh, scheduleSyncLinePatch } from './ui/syncLine.js';
+import { enableSyncLine, initPullToRefresh, scheduleSyncLinePatch, noteManualSync, setBannerTap } from './ui/syncLine.js';
 import { store, load, subscribe, addTab } from './store.js';
 import { renderApp, hooks } from './ui/render.js';
 import { renderWelcome } from './ui/welcome.js';
@@ -20,11 +21,12 @@ import { initMenu, runExport } from './ui/menu.js';
 import { initFamilyUi, familyHooks } from './ui/familyDialogs.js';
 import { renderUnlockPage, landOn } from './ui/pages.js';
 import { routeOf } from './routes.js';
-import { currentPlatform, isStandalone } from './platform.js';
+import { currentPlatform, isStandalone, isNative, isDirectApk } from './platform.js';
 import { desktopGate } from './ui/desktop.js';
 import { initIosBanner } from './ui/iosBanner.js';
 import { registerSW } from 'virtual:pwa-register';
 import { initUpdateToast } from './ui/updateToast.js';
+import { initSheets } from './ui/sheet.js';
 import { initInstall } from './install.js';
 import { initInstallStrip } from './ui/installStrip.js';
 import { initStatsNotice } from './ui/statsNotice.js';
@@ -32,11 +34,19 @@ import { maybePing } from './stats.js';
 import { VERSION } from './ui/about.js';
 import { t, onLangChange } from './i18n.js';
 
-// A waiting version is announced, never applied by surprise; ignored, it applies on the next full reopen.
-initUpdateToast((handlers) => registerSW(handlers));
-initInstall(); // the browser may fire beforeinstallprompt before the UI is ready
+// The native app ships its files in the package and updates through the store: no service worker there.
+if (isNative()) {
+  // Back button, system bar icons: loaded only inside the app.
+  import('./native.js').then((m) => m.initNative()).catch(reportError);
+} else {
+  // A waiting version is announced, never applied by surprise; ignored, it applies on the next full reopen.
+  initUpdateToast((handlers) => registerSW(handlers));
+  initInstall(); // the browser may fire beforeinstallprompt before the UI is ready
+}
 // How often an open app looks for the family's changes by itself.
 const POLL_MS = 60 * 1000;
+initSheets(); // dialogs are bottom sheets on phones: drag them down to close
+initSplash(); // store app: the launch splash stays until the first screen is drawn
 const root = document.getElementById('app');
 const route = routeOf(location.pathname, location.hash, location.search);
 // iOS Safari outside the installed app: its storage is not the app's.
@@ -52,6 +62,7 @@ if (route.page === 'unlock') {
   await desktopGate(root);
   await startApp();
 }
+revealApp();
 
 async function startApp() {
   // Ask the browser not to evict our data; never throws, the answer is not needed.
@@ -99,6 +110,7 @@ async function startApp() {
     onLangChange(() => draw(true)); // dialogs rebuild themselves lazily
     await seedSyncStatus(db); // before the first draw: no backup nag flashing on a family device
     await load(db);
+    revealApp(); // the first screen is drawn: the launch splash can go
     // Banner steps move to the welcome screen once dismissed: force a redraw (it keeps the typed name).
     initIosBanner({ onDismiss: () => draw(true) });
     initInstallStrip();
@@ -117,6 +129,7 @@ async function startApp() {
       inFamily = true;
       enableSyncLine(true);
       hooks.onSyncLine = () => syncNow('line');
+      setBannerTap(() => { noteManualSync(); syncNow('line') });
       await initSync({ db, api });
       if (!wired) {
         wired = true;
@@ -126,7 +139,7 @@ async function startApp() {
           document.documentElement.classList.toggle('in-family', inFamily);
           draw();
         });
-        initPullToRefresh(document.scrollingElement ?? document.documentElement, () => syncNow('pull'));
+        initPullToRefresh(document.scrollingElement ?? document.documentElement, () => { noteManualSync(); return syncNow('pull') });
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow('visible'); });
         // While the app is on screen, another phone's changes show up within POLL_MS on their own.
         setInterval(() => { if (inFamily && document.visibilityState === 'visible' && navigator.onLine !== false) syncNow('poll'); }, POLL_MS);
@@ -135,7 +148,7 @@ async function startApp() {
       syncNow('start');
     };
     // The engine stays up but idle: with no family its run resets the status and touches nothing.
-    const stopSync = () => { inFamily = false; hooks.onSyncLine = () => {}; syncNow('menu'); draw(); };
+    const stopSync = () => { inFamily = false; hooks.onSyncLine = () => {}; setBannerTap(() => {}); syncNow('menu'); draw(); };
     initFamilyUi({ db, api, onEntered: startSync, onLeft: stopSync, onExport: () => runExport() });
     if (await getFamily(db)) await startSync();
     // Opened from an invite or a licence link: its screen goes over the app (or the welcome screen).
@@ -152,5 +165,32 @@ async function startApp() {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping() });
     if (route.page === 'join') familyHooks.onJoinInvite(route.invite).catch(reportError);
     if (route.page === 'licence') familyHooks.onLicence(route.linkToken).catch(reportError);
+    // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
+    // Links) and goes to the same screen as on the web. Some systems report the launch link twice.
+    if (isNative()) {
+      // The Android APK from GitHub Releases updates itself (the Play and App Store builds have no
+      // ArUpdate plugin): a newer build is announced with the web app's notice.
+      const updater = isDirectApk()
+        ? Promise.all([import('@capacitor/core'), import('./ui/appUpdate.js')])
+          .then(([core, m]) => m.initAppUpdate({ plugin: core.registerPlugin('ArUpdate'), toast: initUpdateToast }))
+          .catch(() => null)
+        : Promise.resolve(null);
+      // An app version the server no longer serves asks to update, and stops there.
+      import('./ui/storeUpdate.js').then(async (m) => {
+        const { update, url } = await m.needsUpdate({ platform: globalThis.Capacitor.getPlatform(), version: VERSION });
+        if (!update) return;
+        const direct = await updater;
+        m.showUpdateWall(direct ? null : url, direct ? (say) => direct.installNow(say) : undefined);
+      }).catch(() => {});
+      let last = '';
+      import('./native.js').then((m) => m.onAppLink((url) => {
+        if (url === last) return;
+        last = url;
+        let r;
+        try { const u = new URL(url); r = routeOf(u.pathname, u.hash, u.search) } catch { return }
+        if (r.page === 'join') familyHooks.onJoinInvite(r.invite).catch(reportError);
+        if (r.page === 'licence') familyHooks.onLicence(r.linkToken).catch(reportError);
+      })).catch(reportError);
+    }
   }
 }

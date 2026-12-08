@@ -1,5 +1,7 @@
 // "Where it should be, and since when": the item's place and its last move, in words.
 import { t, getLang } from '../i18n.js'
+import { schoolIcon, homeIcon } from './icons.js'
+import { esc } from './esc.js'
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
@@ -13,7 +15,7 @@ function datePhrase(d, now) {
 }
 
 /**
- * e.g. "🏫 A scuola da ieri", "🏠 A casa dal 12 ottobre". Uses movedAt (the last move), else
+ * e.g. "A scuola da ieri", "A casa dal 12 ottobre". Uses movedAt (the last move), else
  * createdAt (never moved). Days are calendar days; '' when there is no usable date.
  * @param {{location:'school'|'home', movedAt?:string, createdAt?:string}} it
  */
@@ -26,4 +28,10 @@ export function sinceText(it, now = new Date()) {
     : days < 7 ? t('since.days', { n: days })
     : datePhrase(d, now)
   return t(it.location === 'school' ? 'since.school' : 'since.home', { when })
+}
+
+/** The same with the place's icon in front, as markup; '' when there is no usable date. */
+export function sinceHtml(it, now = new Date()) {
+  const text = sinceText(it, now)
+  return text ? `<i class="since-ic ${it.location === 'school' ? 'school' : 'home'}" aria-hidden="true">${it.location === 'school' ? schoolIcon : homeIcon}</i>${esc(text)}` : ''
 }

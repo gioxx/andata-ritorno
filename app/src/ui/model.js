@@ -73,8 +73,11 @@ const ERROR_KEY = {
 }
 
 /** User-facing text for any failed action (see reportError). */
+// The native app has no other tabs to close.
+const keyOf = (code) => ERROR_KEY[code]
+
 export function errorMessage(e, ctx) {
-  return missingPhotoMessage(e, ctx) ?? (ERROR_KEY[e?.message] ? t(ERROR_KEY[e.message]) : t('error.generic', { message: e?.message ?? e }))
+  return missingPhotoMessage(e, ctx) ?? (keyOf(e?.message) ? t(keyOf(e.message)) : t('error.generic', { message: e?.message ?? e }))
 }
 
 /** User-facing text for a failed export: known codes, else "Esportazione non riuscita: …". */
@@ -115,8 +118,8 @@ export function failureRow(f, extra = '') {
  * A tapped button value is only final once confirmed. 'secondary' (partial import) needs the
  * user's yes; returns undefined when declined so the dialog stays open and nothing is chosen.
  */
-export function confirmedChoice(choice, confirmFn) {
-  if (choice === 'secondary' && !confirmFn()) return undefined
+export async function confirmedChoice(choice, confirmFn) {
+  if (choice === 'secondary' && !(await confirmFn())) return undefined
   return choice
 }
 

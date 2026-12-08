@@ -35,8 +35,35 @@ export function stepGroups(platform, stepsOf) {
 
 export const currentPlatform = () => platformOf({ ua: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints || 0 })
 
+/** True inside the iOS/Android app built with Capacitor (its bridge defines window.Capacitor). */
+export const isNative = () => globalThis.Capacitor?.isNativePlatform?.() === true
+
+/** The public web app: the native app's own origin (capacitor://localhost) is not reachable by others. */
+export const WEB_ORIGIN = 'https://app.ar.gxware.org'
+
+/** Origin for API calls and shared links: the web app's own, or WEB_ORIGIN inside the native app. */
+export const webOrigin = () => (isNative() ? WEB_ORIGIN : globalThis.location?.origin ?? '')
+
+/** Prefix for /api/* calls: none on the web (same origin), the web app's origin in the native app. */
+export const apiBase = () => (isNative() ? WEB_ORIGIN : '')
+
+/**
+ * The Android APK published on GitHub Releases, not on a store: the only native build with the
+ * ArUpdate plugin (it updates itself).
+ */
+export const isDirectApk = () => isNative() && globalThis.Capacitor?.isPluginAvailable?.('ArUpdate') === true
+
+/**
+ * Buy buttons, prices and payment links: on the web and in the direct APK. The store apps (Google
+ * Play, App Store) sell nothing (licences are bought on the web), so there they offer only "I
+ * already have a code". Payment links open in the system browser; the code comes back by email and
+ * on the /unlock page, to paste in the app.
+ */
+export const paymentsOn = () => import.meta.env.VITE_PAYMENTS === '1' && (!isNative() || isDirectApk())
+
+/** The native app counts as installed: no "add to Home screen" hints there. */
 export const isStandalone = () =>
-  (window.matchMedia?.('(display-mode: standalone)').matches ?? false) || navigator.standalone === true
+  isNative() || (window.matchMedia?.('(display-mode: standalone)').matches ?? false) || navigator.standalone === true
 
 /**
  * How to open a link meant for the browser. In the app installed from Chrome on Android, an
@@ -56,7 +83,8 @@ export function externalTarget(url, { platform, standalone }) {
 
 /** Open a page in the browser, outside the installed app when there is one. */
 export function openExternal(url) {
-  const target = externalTarget(url, { platform: currentPlatform(), standalone: isStandalone() })
+  // The intent: trick is for the PWA installed from Chrome; the native app hands window.open to the system browser.
+  const target = externalTarget(url, { platform: currentPlatform(), standalone: isStandalone() && !isNative() })
   if (target.intent) location.assign(target.url)
   else window.open(target.url, '_blank', 'noopener')
 }

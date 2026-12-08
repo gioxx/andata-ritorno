@@ -3,23 +3,40 @@
 import { store, rotateAndEdit, prepareReplacement, subscribe } from '../store.js'
 import { categoryName } from '../categories.js'
 import { errorMessage } from './model.js'
-import { cameraIcon, imageIcon, rotateIcon } from './icons.js'
+import { cameraIcon, imageIcon, rotateIcon, schoolIcon, homeIcon } from './icons.js'
 import { getPhoto } from '../db.js'
 import { normTurns } from '../rotate.js'
 import { esc } from './esc.js'
-import { sinceText } from './since.js'
+import { sinceHtml } from './since.js'
 import { t, onLangChange } from '../i18n.js'
 import { resolve, lastActivator, locator, keepFocus } from './focus.js'
+import { showAlert } from './ask.js'
+import { isNative } from '../platform.js'
 
 
 // ---- Shared modal behaviour -------------------------------------------------------------
 const FOCUSABLE = 'input:not([type="hidden"]), select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])'
 const usable = (el) => !el.disabled && !el.hidden && !el.closest('[hidden], [inert]') && el.getAttribute('tabindex') !== '-1'
 const firstControl = (el) => [...el.querySelectorAll(FOCUSABLE)].find(usable)
+const TEXT_FIELD = 'textarea, input:not([type="button"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="reset"], [type="image"])'
+/** A phone or tablet (or the store app): focusing a text field would pop the on-screen keyboard. */
+const touchFirst = () => isNative() || (globalThis.matchMedia?.('(pointer: coarse)').matches ?? false)
+/**
+ * What a modal focuses when it opens. On a touch screen never a text field: the keyboard would
+ * cover half the dialog before the user chose to type. The title takes focus instead, so a screen
+ * reader still starts from the right place; with a mouse and keyboard the field keeps it.
+ */
+export function initialFocus(el, wanted) {
+  const target = wanted ?? firstControl(el)
+  if (!target || !touchFirst() || !target.matches(TEXT_FIELD)) return target
+  const title = el.querySelector('h2, h3') ?? el
+  title.setAttribute('tabindex', '-1')
+  return title
+}
 /** The opener is gone (redrawn away): land on the topmost open modal, else the menu button, never <body>. */
 function focusFallback() {
   const top = [...stack].reverse().find((m) => !m.done && m.isOpen())
-  const target = (top && firstControl(top.el)) || document.querySelector('.menu') || document.querySelector('h1')
+  const target = (top && initialFocus(top.el)) || document.querySelector('.menu') || document.querySelector('h1')
   if (target && !target.matches('button, input, select, textarea, a[href]')) target.setAttribute('tabindex', '-1')
   target?.focus({ preventScroll: true })
 }
@@ -66,7 +83,7 @@ export function openModal(el, { returnFocus = null, focus = null } = {}) {
   if (handed) handed.handedOff = true
   stack.push(entry)
   if (focus && !focus.matches(FOCUSABLE)) focus.setAttribute('tabindex', '-1')
-  ;(focus ?? firstControl(el))?.focus({ preventScroll: true })
+  initialFocus(el, focus)?.focus({ preventScroll: true })
   const onKey = (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || !isDialog) return
     e.preventDefault() // closed here, through the same path as the native Escape (honours `cancel`)
@@ -151,8 +168,8 @@ function ensureDom() {
       <input type="text" id="newLabel" maxlength="200" placeholder="${t('dialogs.labelPlaceholder')}" autocomplete="off">
       <div class="catpick" id="newCat" role="group" aria-label="${t('dialogs.category')}"></div>
       <div class="row">
-        <button value="school" class="primary">🏫 ${t('loc.school')}</button>
-        <button value="home">🏠 ${t('loc.home')}</button>
+        <button value="school" class="primary">${schoolIcon}${t('loc.school')}</button>
+        <button value="home">${homeIcon}${t('loc.home')}</button>
       </div>
       <button value="" class="cancel">${t('common.cancel')}</button>
     </form></dialog>
@@ -269,7 +286,7 @@ export function openEditItem(id) {
   if (!it) return
   const d = ensureDom()
   d.editLabel.value = it.label || ''
-  d.editSince.textContent = sinceText(it)
+  d.editSince.innerHTML = sinceHtml(it)
   d.editTab.replaceChildren(...store.tabs.map((t) => Object.assign(new Option(t.name, t.id), { selected: t.id === it.tabId })))
   // The picked photo and the rotation are only held here; Salva commits them with the fields, Annulla drops them.
   let pending = null
@@ -298,7 +315,7 @@ export function openEditItem(id) {
       setPreview(pending.blob) // a rotation already chosen applies to this new photo
       d.editPhoto.textContent = t('dialogs.changeAgain')
     } catch (e) {
-      if (e?.message === 'not-an-image') alert(t('add.skipped', { n: 1 }))
+      if (e?.message === 'not-an-image') showAlert(t('add.skipped', { n: 1 }))
       else reportError(e)
     }
   })
@@ -319,8 +336,7 @@ export function openEditItem(id) {
   openModal(d.edit, { focus: d.edit.querySelector('h3') })
 }
 
-/** Single place where a failed action reaches the user. */
+/** Single place where a failed action reaches the user. Resolves once the message is closed. */
 export function reportError(e) {
-  if (e?.name === 'QuotaExceededError') alert(t('dialogs.quota'))
-  else alert(errorMessage(e, store))
+  return showAlert(e?.name === 'QuotaExceededError' ? t('dialogs.quota') : errorMessage(e, store))
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The APK published on GitHub Releases (not the Play build): it downloads and installs its own
+     updates. Google Play forbids both the permission and the self-update, so they live here only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+    </application>
+</manifest>

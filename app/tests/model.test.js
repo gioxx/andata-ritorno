@@ -48,10 +48,10 @@ describe('ui model', () => {
     expect(failureParts({ label: 'G', tabName: 'N', location: 'home', reason: 'r' }).detail).toBe('N · a casa · r')
     expect(failureRow({ label: '<b>', tabName: '', location: 'home', reason: 'r' }, '<i>x</i>')).toBe('<li><div><strong>&lt;b&gt;</strong><br><span>a casa · r</span></div><i>x</i></li>')
   })
-  it('partial import choice needs a confirmed yes', () => {
-    expect(confirmedChoice('secondary', () => false)).toBeUndefined()
-    expect(confirmedChoice('secondary', () => true)).toBe('secondary')
-    expect(confirmedChoice('ok', () => { throw new Error('no confirm') })).toBe('ok')
+  it('partial import choice needs a confirmed yes', async () => {
+    expect(await confirmedChoice('secondary', async () => false)).toBeUndefined()
+    expect(await confirmedChoice('secondary', async () => true)).toBe('secondary')
+    expect(await confirmedChoice('ok', () => { throw new Error('no confirm') })).toBe('ok')
   })
   it('blocked title', () => {
     expect(blockedTitle(1)).toBe('1 capo non si può importare')

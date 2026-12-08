@@ -1,0 +1,153 @@
+# Android releases, both channels from one build number (this workflow's run number):
+# - direct: the APK published on GitHub Releases, signed with the upload key as is. The app reads
+#   releases/latest/download/android.json and installs newer builds itself (app/src/ui/appUpdate.js).
+# - play: the App Bundle (AAB) for Google Play, kept as a run artifact; Google re-signs it.
+# Push a tag android-v<version> (the version in app/package.json; android-v<version>-2 and so on for
+# another build of the same version) to publish a release; any other
+# android-* tag, or a manual run, only builds and keeps the files as artifacts.
+# The upload key comes from the repo secrets (ANDROID_UPLOAD_KEY = base64 of the PKCS12 keystore,
+# ANDROID_UPLOAD_KEY_PASSWORD). Never change it: installed copies would refuse the next update.
+name: android-release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['android-*']
+permissions:
+  contents: read
+env:
+  # SHA-256 of the upload key's certificate, also in worker/src/appLinks.js (DIRECT_APK_CERT).
+  DIRECT_APK_CERT: 733cf00bbd5f1c181c4720b7aa13ba9f677fe5393037a47f38a4e087c2c8c2fb
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the Capacitor 9 CLI needs Node 24+
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - id: version
+        run: echo "version=$(node -p "require('./app/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          case "$TAG" in
+            "android-v$VERSION" | "android-v$VERSION"-*) ;; # a suffix: another build of the same version
+            *) echo "::error::Tag $TAG does not match app/package.json version $VERSION"; exit 1 ;;
+          esac
+      - run: npm ci
+        working-directory: app
+      - run: npm run build && npx cap sync android
+        working-directory: app
+      - name: Upload key
+        env:
+          ANDROID_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEY }}
+        run: printf '%s' "$ANDROID_UPLOAD_KEY" | base64 -d > "$RUNNER_TEMP/upload.p12"
+      - run: ./gradlew assembleDirectRelease bundlePlayRelease
+        working-directory: app/android
+        env:
+          ANDROID_UPLOAD_KEY_FILE: ${{ runner.temp }}/upload.p12
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          AR_VERSION_CODE: ${{ github.run_number }}
+      - run: rm -f "$RUNNER_TEMP/upload.p12"
+        if: always()
+      - name: Check the APK's signature
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          got=$("$apksigner" verify --print-certs app/android/app/build/outputs/apk/direct/release/app-direct-release.apk \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          if [ "$got" != "$DIRECT_APK_CERT" ]; then
+            echo "::error::APK signed with $got, expected the upload key $DIRECT_APK_CERT"; exit 1
+          fi
+      - name: Release files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CODE: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          cp app/android/app/build/outputs/apk/direct/release/app-direct-release.apk dist/AR.apk
+          cp app/android/app/build/outputs/bundle/playRelease/app-play-release.aab dist/AR-play.aab
+          sha=$(sha256sum dist/AR.apk | cut -d' ' -f1)
+          url="https://github.com/$REPO/releases/download/$TAG/AR.apk" # a manual run builds no release: the URL is unused
+          printf '{"versionCode":%s,"version":"%s","url":"%s","sha256":"%s"}\n' "$CODE" "$VERSION" "$url" "$sha" > dist/android.json
+          cat dist/android.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-android-release
+          path: dist/
+          retention-days: 30
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ar-android-release
+          path: dist
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ github.run_number }}
+        run: |
+          sha=$(sha256sum dist/AR.apk | cut -d' ' -f1)
+          cert=$(echo "$DIRECT_APK_CERT" | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          cat > notes.md <<EOF
+          ## A/R $VERSION per Android
+
+          Pacchetto di installazione (APK) di A/R per Android.
+
+          - **Installazione:** scaricare \`AR.apk\` dal telefono e aprirlo. Istruzioni complete: https://ar.gxware.org/android/
+          - **Aggiornamenti:** l'app installata rileva le versioni successive pubblicate qui e le propone automaticamente.
+          - **Requisiti:** Android 8.0 o successivo.
+
+          **Verifica**
+          - Certificato di firma (SHA-256): \`$cert\`
+          - \`AR.apk\` (SHA-256): \`$sha\`
+          - Build: $CODE
+
+          ---
+
+          ## A/R $VERSION for Android
+
+          Installation package (APK) of A/R for Android.
+
+          - **Installation:** download \`AR.apk\` on the phone and open it. Full instructions: https://ar.gxware.org/en/android/
+          - **Updates:** the installed app detects later versions published here and offers them automatically.
+          - **Requirements:** Android 8.0 or later.
+
+          **Verification**
+          - Signing certificate (SHA-256): \`$cert\`
+          - \`AR.apk\` (SHA-256): \`$sha\`
+          - Build: $CODE
+
+          \`android.json\` describes this release for the app's update check.
+          EOF
+          cat notes.md
+      - name: GitHub release, marked latest (the installed apps update from it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ github.run_number }}
+        run: |
+          gh release create "$TAG" dist/AR.apk dist/android.json --repo "$REPO" --verify-tag --latest \
+            --title "A/R $VERSION per Android (build $CODE)" --notes-file notes.md

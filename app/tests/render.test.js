@@ -187,15 +187,12 @@ describe('category row preference', () => {
 describe('sync status line', () => {
   afterEach(() => enableSyncLine(false))
   const state = () => ({ tabs: [tab], items: [], currentTabId: 'A', selected: new Set(), unsaved: 0 })
-  it('sits right under the tabs, before the list, and nothing stays at the bottom', () => {
+  it('is no longer part of the screen: it floats in its own banner', () => {
     enableSyncLine(true)
     const root = document.createElement('div')
     renderApp(root, state())
-    const line = root.querySelector('.syncbar')
-    expect(line).not.toBeNull()
-    expect(line.previousElementSibling.tagName).toBe('HEADER')
-    expect(line.nextElementSibling.tagName).toBe('MAIN')
-    expect(root.querySelector('main .syncline')).toBeNull()
+    expect(root.querySelector('.syncbar')).toBeNull()
+    expect(root.querySelector('header').nextElementSibling.tagName).toBe('MAIN')
   })
   it('is not rendered outside a family', () => {
     enableSyncLine(false)

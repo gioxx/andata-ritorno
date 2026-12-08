@@ -1,6 +1,7 @@
 // Family membership on this device: the stored family (meta key 'family') and the flows that
 // create, join, recover, restart or leave one. Creating, joining or recovering turns sync tracking
 // on and queues every local tab, category and item, so local data uploads on the next sync.
+import { webOrigin } from '../platform.js'
 import { getMeta, setMeta, deleteMeta, setSyncTracking, announceMembership, markAllDirty, queueOutbox, clearSyncStores, clearWardrobe } from '../db.js'
 import { generateKeyRaw, importKey, encryptJson, decryptJson, b64url, randomToken, sha256Hex } from './crypto.js'
 
@@ -334,7 +335,7 @@ export function parseKit(str) {
 }
 
 /** `<origin>/join#<invite token>.<family id>.<family key>`: the part after # never reaches a server. */
-export function inviteLink(token, meta, origin = globalThis.location?.origin ?? '') {
+export function inviteLink(token, meta, origin = webOrigin()) {
   return `${origin}/join#${token}.${meta.familyId}.${meta.keyRaw}`
 }
 

@@ -10,7 +10,7 @@ import { keepFocus } from './focus.js'
 import { withBusy, importFile, pickImportFile } from './importFlow.js'
 import { getTheme, setTheme } from '../theme.js'
 import { t, getLang, getLangChoice, setLang, onLangChange } from '../i18n.js'
-import { currentPlatform, isStandalone, openExternal } from '../platform.js'
+import { currentPlatform, isStandalone, isNative, openExternal, paymentsOn } from '../platform.js'
 import { PRIVACY_URL } from '../legal.js'
 import { canPromptInstall, promptInstall } from '../install.js'
 import { openInstallSteps, openUninstallSteps } from './appDialogs.js'
@@ -19,15 +19,17 @@ import { menuFooter } from './about.js'
 import { getFamily } from '../sync/family.js'
 import { syncStatus, syncNow, subscribeSync, isProgressOnly } from '../sync/engine.js'
 import { familyMenuHtml } from './familyMenu.js'
+import { noteManualSync } from './syncLine.js'
 import { familyHooks, openCodeDialog, openDevices, openKit, openLeave, openRenew, leaveBeforeWipe } from './familyDialogs.js'
 import { downloadIcon, uploadIcon, layersIcon, tagsIcon, todoIcon, monitorIcon, sunIcon, moonIcon, smartphoneIcon, uninstallIcon, eraseIcon, shieldIcon, guideIcon, statsIcon, closeIcon } from './icons.js'
 import { statsOn, setStatsOn, markNoticeSeen } from '../stats.js'
+import { showAlert, askConfirm } from './ask.js'
 import { backupInfoLine, persistLine, removeTodo, failureRow, exportErrorMessage } from './model.js'
 
 let dlg = null
 let db = null
 
-const payments = import.meta.env.VITE_PAYMENTS === '1'
+const payments = paymentsOn()
 /** Payment Links open in a new tab; with payments off the row falls back to typing a code. */
 const openPayment = (link) => (payments && link ? window.open(link, '_blank', 'noopener') : openCodeDialog())
 
@@ -47,7 +49,8 @@ const menuItem = (act, icon, label, extra = '', cls = '') => `<button type="butt
 
 /** Ask the browser not to evict our data; null when unsupported. */
 async function persistence() {
-  if (!navigator.storage?.persist) return null
+  // The store app's data is the app's own, not a site's the browser may evict: no line about it.
+  if (isNative() || !navigator.storage?.persist) return null
   try { return (await navigator.storage.persisted()) || (await navigator.storage.persist()) } catch { return null }
 }
 
@@ -100,7 +103,9 @@ async function openMenu() {
   if (!dlg.open) openModal(dlg)
 }
 
-const menuHtml = () => `<h3>${t('menu.title')} <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
+// The store app has no uninstall steps or local wipe: the system does both (app info > clear storage,
+// uninstall); leaving the family still deletes the server copy, from the family section.
+export const menuHtml = (native = isNative()) => `<h3 class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>${t('app.name')}</span> <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
     <h4>${t('menu.family')}</h4>
     <div id="familySection"></div>
     <details id="backupSection" open><summary><h4>${t('menu.backup')}</h4></summary>
@@ -118,11 +123,11 @@ const menuHtml = () => `<h3>${t('menu.title')} <button type="button" class="clos
     <div class="seg" id="langSeg"></div>
     <h4>${t('menu.app')}</h4>
     ${isStandalone() ? '' : menuItem('install', smartphoneIcon, t('menu.installApp'))}
-    ${menuItem('uninstall', uninstallIcon, t('menu.uninstallHow'))}
+    ${native ? '' : menuItem('uninstall', uninstallIcon, t('menu.uninstallHow'))}
     ${menuItem('guide', guideIcon, t('menu.guide'))}
     ${menuItem('privacy', shieldIcon, t('menu.privacy'))}
     <button type="button" class="menuItem" id="statsSwitch" role="switch" aria-checked="false"><span class="ic">${statsIcon}</span><span class="txt">${t('menu.stats')}<small>${t('menu.statsHint')}</small></span><span class="badge"></span></button>
-    ${menuItem('wipe', eraseIcon, t('menu.wipe'), '', ' danger')}
+    ${native ? '' : menuItem('wipe', eraseIcon, t('menu.wipe'), '', ' danger')}
     ${menuFooter()}`
 
 function build() {
@@ -151,7 +156,7 @@ function build() {
     dlg.close()
     const run = { close: () => {}, export: () => runExport(), import: () => pickImportFile(db), tabs: () => openTabManager(), categories: openCategoryManager, todo: openTodo, install: runInstall, uninstall: () => openUninstallSteps(), guide: () => openExternal(getLang() === 'it' ? 'https://ar.gxware.org/guida/' : 'https://ar.gxware.org/en/guide/'), privacy: () => openExternal(`${PRIVACY_URL}?lang=${getLang() === 'it' ? 'it' : 'en'}`), wipe: () => openWipeFlow({ db, onExport: () => runExport(), leave: leaveBeforeWipe }),
       unlock: () => openPayment(import.meta.env.VITE_STRIPE_LINK_FAMILY), code: openCodeDialog, 'invite-have': () => familyHooks.onJoinInvite(),
-      restore: () => familyHooks.onRestore(), licence: () => familyHooks.onLicence(), sync: () => syncNow('menu'), devices: openDevices,
+      restore: () => familyHooks.onRestore(), licence: () => familyHooks.onLicence(), sync: () => { noteManualSync(); syncNow('menu') }, devices: openDevices,
       kit: () => openKit(), renew: () => openRenew(), leave: openLeave }[item.dataset.menu]
     Promise.resolve(run()).catch(reportError)
   })
@@ -173,7 +178,7 @@ export async function runExport({ includeKit } = {}) {
   const now = new Date()
   let result, saved = 0
   // In a family, the recovery kit goes in only if the user says so (the moving page always wants it).
-  if (includeKit === undefined) includeKit = !!(await familyKitOf(db).catch(() => null)) && confirm(t('export.askKit'))
+  if (includeKit === undefined) includeKit = !!(await familyKitOf(db).catch(() => null)) && await askConfirm(t('export.askKit'), { ok: t('export.withKit'), cancel: t('export.withoutKit') })
   try {
     // Exclusive: a move during the export would be counted, then zeroed with the counter.
     result = await withBusy(() => runExclusive(async () => {
@@ -181,13 +186,13 @@ export async function runExport({ includeKit } = {}) {
       return exportBackup(db, { now, includeKit })
     }))
   } catch (e) {
-    alert(exportErrorMessage(e, store))
+    await showAlert(exportErrorMessage(e, store))
     return false
   }
   if (result === 'cancelled') return false
   // A download can be refused or dismissed without the page knowing: only the user can say it is there.
   if (result === 'downloaded') {
-    const found = confirm(t(currentPlatform() === 'ios' ? 'menu.fileSavedIos' : 'menu.fileSaved', { name: backupFileName(now) }))
+    const found = await askConfirm(t(currentPlatform() === 'ios' ? 'menu.fileSavedIos' : 'menu.fileSaved', { name: backupFileName(now) }), { ok: t('menu.fileFound'), cancel: t('menu.fileMissing') })
     if (!found) return false
     // The file is there even if recording it failed.
     try { await runExclusive(() => markBackupDone(db, now, saved)) } catch (e) { reportError(e); return true }

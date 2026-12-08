@@ -3,10 +3,10 @@
   --bg: #fbf7f1; --fg: #2b2620; --muted: #6a6052;
   --school: #fde9d9; --home: #e3eedd;
   --tile: #fff; --chip: #efe7db; --surface: #fbf7f1; --badge: #efe7db;
-  --accent: #d96f4f; --holder: #fff;
+  --accent: #d96f4f; --holder: #fff; --snack-act: #f4a487;
   /* --accent fails 4.5:1 with small text on cream (3.1:1): small text and its fill use the stronger one */
   --accent-strong: #b4532f; --danger: #b3261e;
-  --school-stripe: transparent; --home-stripe: transparent;
+  --school-ic: #a4570f; --school-ic-bg: #fbd3b4; --home-ic: #3d6b2b; --home-ic-bg: #cfe3c4;
   --r-section: 22px; --r-tile: 16px; --r-pill: 999px;
   --font: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
@@ -16,14 +16,14 @@
     color-scheme: dark;
     --bg: #0d0f15; --surface: #151821; --school: #151821; --home: #151821;
     --tile: #1f232e; --chip: #1f232e; --badge: #151821; --fg: #eceef5; --muted: #9399ad;
-    --accent: #e88563; --accent-strong: #e88563; --danger: #ff8a80; --holder: #0d0f15; --school-stripe: #f0a531; --home-stripe: #3bb273;
+    --accent: #e88563; --accent-strong: #e88563; --snack-act: #b4502f; --danger: #ff8a80; --holder: #0d0f15; --school-ic: #f0a531; --school-ic-bg: rgba(240,165,49,.14); --home-ic: #3bb273; --home-ic-bg: rgba(59,178,115,.14);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0d0f15; --surface: #151821; --school: #151821; --home: #151821;
   --tile: #1f232e; --chip: #1f232e; --badge: #151821; --fg: #eceef5; --muted: #9399ad;
-  --accent: #e88563; --accent-strong: #e88563; --danger: #ff8a80; --holder: #0d0f15; --school-stripe: #f0a531; --home-stripe: #3bb273;
+  --accent: #e88563; --accent-strong: #e88563; --snack-act: #b4502f; --danger: #ff8a80; --holder: #0d0f15; --school-ic: #f0a531; --school-ic-bg: rgba(240,165,49,.14); --home-ic: #3bb273; --home-ic-bg: rgba(59,178,115,.14);
 }
 * { box-sizing: border-box; }
 /* `hidden` must always win: a component's own `display` rule (e.g. the install strip's flex) would otherwise show an empty box. */
@@ -33,26 +33,29 @@ body { margin: 0; font-family: var(--font); font-weight: 500; background: var(--
 /* ---- Main screen (visual option Y) ---- */
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 #app { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
-header { padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background: var(--surface); }
-.row1 { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-.row1 h1 { margin-right: auto; }
+/* App bar: tabs, filter and menu on one row, stuck to the top while the list scrolls. */
+header { position: sticky; top: 0; z-index: 4; padding: calc(8px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(8px, var(--safe-area-inset-right, env(safe-area-inset-right))) 8px max(12px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--surface); transition: box-shadow .2s; }
+header.scrolled { box-shadow: 0 1px 0 rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08); }
+.appbar { display: flex; align-items: center; gap: 2px; }
+.appbar .chips { flex: 1; min-width: 0; margin: 0; padding-right: 12px; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
 .tagtoggle { border-radius: 50%; }
 .tagtoggle.on { background: var(--accent-strong); color: var(--bg); }
 h1 { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; }
-.menu { min-width: 44px; min-height: 44px; padding: 6px; display: flex; align-items: center; justify-content: center; }
-.chips { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.menu { flex: none; min-width: 44px; min-height: 44px; padding: 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.chips { display: flex; gap: 6px; margin-top: 0; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 7px 14px; border-radius: var(--r-pill); font-size: 0.8125rem; font-weight: 700; background: var(--chip); color: var(--muted); white-space: nowrap; }
+.chip { flex: none; min-height: 40px; margin: 2px 0; display: inline-flex; align-items: center; padding: 7px 16px; border-radius: var(--r-pill); font-size: 0.875rem; font-weight: 700; background: var(--chip); color: var(--muted); white-space: nowrap; }
 .chip.on { background: var(--accent-strong); color: var(--bg); }
-.chip.add { background: transparent; border: 1.5px dashed var(--muted); color: var(--muted); padding: 5.5px 12px; }
+.chip.add { background: transparent; border: 0; color: var(--muted); padding: 0; width: 40px; justify-content: center; }
+.chip.add svg { width: 20px; height: 20px; }
 html.in-family { overscroll-behavior-y: contain; } /* pull-to-refresh is ours, not the browser's */
-/* Sync status bar: right under the tabs, stuck to the top (below the status bar) while the list scrolls.
-   The header stays above it while both are on screen; ::before fills the safe area once it is stuck. */
-header { position: relative; z-index: 4; }
-.syncbar { position: sticky; top: env(safe-area-inset-top); z-index: 3; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); background: var(--surface); }
-.syncbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--surface); }
-.syncline { display: block; width: 100%; min-height: 44px; padding: 6px 4px 8px; font-size: 0.75rem; color: var(--muted); text-align: center; background: none; }
-.syncprog { padding: 0 4px 8px; }
+/* Sync banner: floats under the app bar only while there is something to say (see syncLine.js). */
+.syncbanner { position: fixed; z-index: 3; left: 50%; top: calc(var(--header-h, 64px) + 8px); width: max-content; max-width: min(92vw, 560px); transform: translate(-50%, -12px); opacity: 0; pointer-events: none; transition: transform .25s cubic-bezier(.2,.9,.3,1), opacity .2s; }
+.syncbanner.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.syncbanner .syncbar { min-width: 200px; padding: 0 6px; border-radius: 18px; background: var(--tile); color: var(--fg); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+@media (prefers-reduced-motion: reduce) { .syncbanner { transition: none; } }
+.syncline { display: block; width: 100%; min-height: 40px; padding: 10px 12px; font-size: 0.8125rem; font-weight: 600; color: var(--fg); text-align: center; background: none; }
+.syncprog { padding: 0 10px 10px; }
 .syncprog .track { position: relative; height: 4px; border-radius: var(--r-pill); background: var(--chip); overflow: hidden; }
 .syncprog .track > i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: inherit; background: var(--accent-strong); transition: width .2s ease-out; }
 .syncprog .track.indeterminate > i { width: 35%; animation: sync-indeterminate 1.2s ease-in-out infinite; }
@@ -63,11 +66,15 @@ header { position: relative; z-index: 4; }
   .syncprog .track.indeterminate > i { width: 100%; animation: none; opacity: .5; }
 }
 .syncline.removed { color: var(--fg); font-weight: 700; }
-main { flex: 1; padding: 8px max(12px, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+main { flex: 1; padding: 8px max(12px, var(--safe-area-inset-right, env(safe-area-inset-right))) calc(6rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(12px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 section { border-radius: var(--r-section); padding: 12px; margin-bottom: 10px; }
-section.school { background: var(--school); box-shadow: inset 3px 0 0 var(--school-stripe); }
-section.home { background: var(--home); box-shadow: inset 3px 0 0 var(--home-stripe); }
-section h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 0.875rem; font-weight: 700; }
+section.school { background: var(--school); }
+.secic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; }
+section.school .secic { background: var(--school-ic-bg); color: var(--school-ic); }
+section.home .secic { background: var(--home-ic-bg); color: var(--home-ic); }
+.sec { display: inline-flex; align-items: center; gap: 10px; }
+section.home { background: var(--home); }
+section h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; font-size: 0.9375rem; font-weight: 700; }
 .count { position: relative; font-size: 0.75rem; font-weight: 600; padding: 2px 9px; border-radius: var(--r-pill); background: var(--chip); color: var(--muted); }
 /* The visible pill stays small; the tap area grows to 44px around it. */
 .count::after { content: ''; position: absolute; left: -10px; right: -10px; top: 50%; height: 44px; transform: translateY(-50%); }
@@ -85,10 +92,11 @@ section h2 { display: flex; justify-content: space-between; align-items: center;
 .item.moved { animation: tile-in .2s ease-out; }
 @keyframes tile-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .item.moved { animation: none; } }
-.unsaved { display: flex; align-items: center; gap: 8px; margin: 4px 4px 10px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 0.8125rem; font-weight: 600; }
+.unsaved { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--chip); font-size: 0.8125rem; font-weight: 600; }
+.unsaved svg { flex: none; color: var(--accent-strong); }
 .unsaved span { flex: 1; }
-.unsaved button { min-height: 44px; padding: 7px 12px; border-radius: var(--r-pill); background: var(--accent-strong); color: var(--bg); font-weight: 700; }
-.bar { flex-wrap: wrap; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: flex; gap: 8px; padding: 12px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--surface); }
+.unsaved button { min-height: 40px; padding: 7px 14px; border-radius: var(--r-pill); background: none; color: var(--accent-strong); font-weight: 700; }
+.bar { flex-wrap: wrap; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: flex; gap: 8px; padding: 12px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--surface); }
 .bar button { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px 16px; border-radius: var(--r-pill); font-weight: 700; font-size: 0.875rem; text-align: center; }
 .bar .primary { flex: 1; background: var(--accent-strong); color: var(--bg); }
 .bar .ghost { background: var(--chip); }
@@ -101,7 +109,7 @@ section h2 { display: flex; justify-content: space-between; align-items: center;
 @media (max-width: 380px) { .bar:has(> button:nth-child(5)) button { padding-left: 6px; padding-right: 6px; } }
 
 /* ---- Dialogs (add flow) ---- */
-dialog { max-height: calc(90dvh - env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: var(--r-section); padding: 18px; background: var(--surface); color: var(--fg); width: min(92vw, 360px); font-family: var(--font); }
+dialog { max-height: calc(90dvh - var(--safe-area-inset-bottom, env(safe-area-inset-bottom))); overflow-y: auto; border: 0; border-radius: var(--r-section); padding: 18px; background: var(--surface); color: var(--fg); width: min(92vw, 360px); font-family: var(--font); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 /* An open dialog keeps the scroll to itself: the page under it does not move. */
 dialog { overscroll-behavior: contain; }
@@ -147,7 +155,7 @@ dialog button[data-buy] { margin-bottom: 12px; }
 dialog button[data-buy] small { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 500; opacity: .8; }
 #viewer { position: fixed; inset: 0; z-index: 10; background: rgba(15,12,10,.97); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; display: flex; flex-direction: column; }
 #viewer[hidden] { display: none; }
-#viewer .vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left)); }
+#viewer .vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 12px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 #viewer .vhead { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #viewer .vlabel { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewer .vlabel:empty { display: none; }
@@ -155,20 +163,25 @@ dialog button[data-buy] small { display: block; margin-top: 2px; font-size: 0.75
 dialog .since { margin: -6px 0 12px; font-size: 0.8125rem; color: var(--muted); }
 dialog .since:empty { display: none; }
 #viewer .vx { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; }
-#viewer .vhint { margin: 0; padding: 10px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left)); text-align: center; font-size: 0.75rem; color: #ddd; }
-#viewer .vbot { display: flex; gap: 8px; padding: 6px max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+#viewer .vhint { margin: 0; padding: 10px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 4px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); text-align: center; font-size: 0.75rem; color: #ddd; }
+#viewer .vbot { display: flex; gap: 8px; padding: 6px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(18px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 #viewer .vbot button { flex: 1; min-height: 44px; padding: 13px; border-radius: var(--r-pill); background: rgba(255,255,255,.15); color: #fff; font-weight: 700; font-size: 0.875rem; }
 #viewer .vbot .vclose { background: #fff; color: #111; }
-#viewer .stage { flex: 1; min-height: 0; margin: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); border-radius: 16px; touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#viewer .stage { flex: 1; min-height: 0; margin: 0 max(10px, var(--safe-area-inset-right, env(safe-area-inset-right))) 0 max(10px, var(--safe-area-inset-left, env(safe-area-inset-left))); border-radius: 16px; touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 #viewer img { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 50% 50%; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
-#viewer img.snap { transition: transform .18s ease-out; }
+#viewer img.snap { transition: transform .18s ease-out, opacity .15s ease-out; }
+#viewer img { transition: opacity .15s ease-out; }
+/* Dragging the photo down to close (--dismiss 0 -> 1, viewer.js): backdrop and controls fade. */
+#viewer { background: rgba(15,12,10, calc(.97 * (1 - var(--dismiss, 0)))); }
+#viewer > :not(.stage) { opacity: calc(1 - var(--dismiss, 0) * 2); }
+#viewer.settle, #viewer.settle > :not(.stage) { transition: background-color .2s ease-out, opacity .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { #viewer img.snap { transition: none; } }
 dialog .edit-preview { display: block; height: 96px; width: 96px; margin: 0 auto 12px; object-fit: contain; transition: transform .18s ease-out; border-radius: var(--r-tile); background: var(--tile); }
 dialog .edit-preview[hidden] { display: none; }
 
 /* ---- Menu drawer, import flow ---- */
 #menu { margin: 0; inset: 0 0 0 auto; width: min(82vw, 320px); height: 100dvh; max-height: 100dvh; max-width: none;
-  border-radius: 16px 0 0 16px; padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 16px;
+  border-radius: 16px 0 0 16px; padding: calc(16px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(16px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(16px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) 16px;
   transform: translateX(100%); transition: transform .25s ease, display .25s allow-discrete, overlay .25s allow-discrete; }
 #menu[open] { transform: none; display: flex; flex-direction: column; }
 @starting-style { #menu[open] { transform: translateX(100%); } }
@@ -178,15 +191,20 @@ dialog .edit-preview[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { #menu, #menu::backdrop { transition: none; } }
 #menu h3 { display: flex; justify-content: space-between; align-items: center; }
 #menu h3 .close { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 4px; background: none; color: var(--muted); }
-#menu .info { font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
-#menu h4 { margin: 14px 0 8px; text-align: left; font-size: 0.875rem; }
+#menu .info { font-size: 0.8125rem; color: var(--muted); margin: 0 10px 8px; line-height: 1.5; }
+#menu h4 { margin: 18px 10px 6px; text-align: left; font-size: 0.75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 #menu details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
 #menu details > summary::-webkit-details-marker { display: none; }
 #menu details > summary::after { content: ''; width: 7px; height: 7px; margin: 6px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s; }
 #menu details[open] > summary::after { transform: rotate(-135deg); margin-top: 10px; }
 #menu h3 + h4 { margin-top: 4px; }
-#menu .menuItem { flex: none; min-height: 44px; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px; margin-bottom: 8px; border-radius: 14px; background: var(--chip); font-size: 0.9375rem; font-weight: 600; }
-#menu .menuItem .ic { flex: none; width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--holder); color: var(--accent); }
+#menu .menuItem:active, #menu .menuItem:hover { background: var(--chip); }
+#menu .menuItem:active .ic, #menu .menuItem:hover .ic { background: var(--holder); }
+#menu h3.brand { justify-content: flex-start; gap: 12px; margin-bottom: 8px; font-size: 1.125rem; }
+#menu h3.brand img { flex: none; border-radius: 9px; }
+#menu h3.brand span { flex: 1; min-width: 0; }
+#menu .menuItem { flex: none; min-height: 52px; display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 2px; border-radius: 14px; background: none; transition: background .15s; font-size: 0.9375rem; font-weight: 600; }
+#menu .menuItem .ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: var(--chip); color: var(--accent); }
 #menu .menuItem .badge { margin-left: auto; padding: 2px 9px; border-radius: var(--r-pill); background: var(--accent-strong); color: var(--bg); font-size: 0.75rem; font-weight: 700; }
 #menu .menuItem[hidden] { display: none; }
 #menu .menuItem .txt { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
@@ -264,8 +282,8 @@ dialog #catDefaults[hidden] { display: none; }
 .item .pick:focus-visible { outline-offset: -6px; box-shadow: inset 0 0 0 3px #fff; }
 #viewer :focus-visible { outline-color: #fff; }
 #viewer .vnav { position: absolute; top: 50%; z-index: 2; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
-#viewer .vnav.prev { left: max(14px, env(safe-area-inset-left)); }
-#viewer .vnav.next { right: max(14px, env(safe-area-inset-right)); }
+#viewer .vnav.prev { left: max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
+#viewer .vnav.next { right: max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))); }
 #viewer .vnav[hidden] { display: none; }
 #viewer .vnav:disabled { opacity: .35; }
 
@@ -276,20 +294,21 @@ input, textarea, select { font-size: max(1rem, 16px); }
 .welcome .install { text-align: left; font-size: 0.8125rem; color: var(--muted); }
 .welcome .install p { margin: 0 0 4px; }
 .welcome .install ol { margin: 0; padding-left: 20px; line-height: 1.6; }
-.ios-banner { background: var(--accent-strong); color: var(--bg); padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); font-size: 0.8125rem; line-height: 1.5; }
+.ios-banner { background: var(--accent-strong); color: var(--bg); padding: calc(10px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 10px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); font-size: 0.8125rem; line-height: 1.5; }
 .ios-banner p { margin: 0 0 4px; }
 .ios-banner ol { margin: 0 0 8px; padding-left: 20px; }
 .ios-banner .ios-ok { min-height: 44px; padding: 8px 18px; border-radius: var(--r-pill); background: var(--bg); color: var(--fg); font-weight: 700; }
 .ios-banner :focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 
 /* ---- Install strip, app dialogs ---- */
-.install-strip { display: flex; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); background: var(--chip); font-size: 0.8125rem; line-height: 1.4; }
+.install-strip { display: flex; align-items: center; gap: 8px; padding: calc(6px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(12px, var(--safe-area-inset-right, env(safe-area-inset-right))) 6px max(12px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--chip); font-size: 0.8125rem; line-height: 1.4; }
 .install-strip p { margin: 0; flex: 1; }
 .install-strip button { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); font-weight: 700; }
 .install-strip .strip-go { background: var(--accent-strong); color: var(--bg); }
 .install-strip .strip-x { display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--muted); }
-.stats-strip { flex-wrap: wrap; }
-.stats-strip p { flex: 1 1 16rem; }
+.stats-strip { flex-wrap: wrap; justify-content: flex-end; position: fixed; z-index: 5; left: 12px; right: 12px; bottom: calc(40px + 2rem + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); max-width: 576px; margin: 0 auto; padding: 14px 14px 10px 16px; border-radius: 20px; background: var(--tile); color: var(--fg); font-size: 0.8125rem; line-height: 1.45; box-shadow: 0 6px 24px rgba(0,0,0,.18); transition: transform .3s cubic-bezier(.2,.9,.3,1), opacity .2s; }
+@starting-style { .stats-strip { transform: translateY(24px); opacity: 0; } }
+.stats-strip p { flex: 1 1 100%; color: var(--muted); }
 .stats-strip a { color: inherit; font-weight: 700; }
 .stats-strip .strip-off { background: none; color: var(--fg); }
 #menu .menuItem[role="switch"][aria-checked="false"] .badge { background: var(--holder); color: var(--muted); }
@@ -301,7 +320,7 @@ dialog .wipe-actions { display: flex; flex-direction: column; gap: 8px; }
 dialog .wipe-actions > button.cancel { margin-top: 0; }
 
 /* ---- Update notice ---- */
-.update-toast { position: fixed; left: 0; right: 0; bottom: calc(40px + 2rem + max(14px, env(safe-area-inset-bottom))); z-index: 5; max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 0.8125rem; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.update-toast { position: fixed; left: 0; right: 0; bottom: calc(40px + 2rem + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); z-index: 5; max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 0.8125rem; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .update-toast[hidden] { display: none; }
 .update-toast .msg { flex: 1; }
 .update-toast .hint { display: block; opacity: .8; font-size: 0.75rem; }
@@ -309,6 +328,21 @@ dialog .wipe-actions > button.cancel { margin-top: 0; }
 .update-toast .up-go { background: var(--accent-strong); color: var(--bg); }
 .update-toast .up-go:disabled { opacity: .5; }
 .update-toast .up-x { display: inline-flex; align-items: center; justify-content: center; background: none; color: inherit; }
+
+/* ---- Pull-to-refresh indicator ---- */
+.ptr { position: fixed; left: 50%; top: calc(var(--header-h, 64px) - 36px); z-index: 3; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--tile); color: var(--muted); box-shadow: 0 2px 10px rgba(0,0,0,.22); opacity: 0; transform: translate(-50%, 0); transition: transform .3s cubic-bezier(.2,.9,.3,1), opacity .2s, color .15s; pointer-events: none; }
+.ptr.dragging { transition: color .15s; }
+.ptr.ready, .ptr.spin { color: var(--accent); }
+.ptr.spin svg { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* ---- Snackbar (undo) ---- */
+.snack { position: fixed; left: 12px; right: 12px; bottom: calc(40px + 2rem + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); z-index: 6; max-width: 576px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 0.875rem; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.25); transition: transform .25s cubic-bezier(.2,.9,.3,1), opacity .2s; }
+@starting-style { .snack { transform: translateY(24px); opacity: 0; } }
+.snack.out { transform: translateY(24px); opacity: 0; pointer-events: none; }
+.snack .msg { flex: 1; }
+.snack-act { flex: none; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); background: none; color: var(--snack-act); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; font-size: 0.8125rem; }
+@media (prefers-reduced-motion: reduce) { .snack { transition: none; } }
 
 /* ---- Family dialogs ---- */
 dialog .qr svg { display: block; width: 100%; max-width: 240px; margin: 12px auto; border-radius: 12px; }
@@ -348,3 +382,81 @@ dialog .scanVideo { display: block; width: 100%; max-height: 55vh; margin-bottom
 .page #unlockBody { display: flex; flex-direction: column; gap: 12px; }
 .page .pageLink { color: var(--accent-strong); font-weight: 700; padding: 12px; }
 dialog p.plain a { color: var(--accent-strong); font-weight: 600; }
+
+/* ---- Native app (html.native, set by prepaint.js): behave like an app, not a web page ---- */
+html.native { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html.native body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Text the user types, or may want to copy (recovery kit, licence code). */
+html.native :is(input, textarea, [contenteditable], .kitText, .unlockCode) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html.native button:not(:disabled):active { transform: scale(.97); transition: transform .08s ease-out; }
+@media (prefers-reduced-motion: reduce) { html.native button:active { transform: none; } }
+/* Content scrolling up fades out under the status bar instead of sliding under its icons. */
+html.native body::before { content: ''; position: fixed; z-index: 5; top: 0; left: 0; right: 0; pointer-events: none;
+  height: calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 16px);
+  background: linear-gradient(to bottom, var(--surface) calc(100% - 16px), color-mix(in srgb, var(--surface) 0%, transparent)); }
+/* In a family the sync line sticks there with its own solid strip: no fade over its text. */
+html.native.in-family body::before { height: var(--safe-area-inset-top, env(safe-area-inset-top)); background: var(--surface); }
+
+/* ---- Dialogs open and close with motion; on phones they are bottom sheets ---- */
+/* Every dialog but the menu drawer (its own slide) and the busy overlay (no input, no motion). */
+dialog:not(#menu, .busy) { transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, display .28s allow-discrete, overlay .28s allow-discrete; }
+dialog:not(#menu, .busy):not([open]) { opacity: 0; transform: scale(.96); }
+@starting-style { dialog[open]:not(#menu, .busy) { opacity: 0; transform: scale(.96); } }
+dialog:not(#menu)::backdrop { transition: background .25s, display .25s allow-discrete, overlay .25s allow-discrete; }
+@starting-style { dialog[open]:not(#menu)::backdrop { background: rgba(0,0,0,0); } }
+dialog.ask .plain { margin: 0 0 16px; line-height: 1.5; }
+dialog button.danger-fill { background: var(--danger); color: var(--bg); border: 0; } /* dark text on the light red of the dark theme */
+@media (max-width: 600px) {
+  dialog:not(#menu, .busy) { margin: auto 0 0; width: 100%; max-width: none; border-radius: 24px 24px 0 0;
+    max-height: calc(92dvh - var(--safe-area-inset-top, env(safe-area-inset-top)));
+    padding: 10px max(18px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(18px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(18px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
+  /* The handle: drag here to close (ui/sheet.js). */
+  dialog:not(#menu, .busy)::before { content: ''; display: block; width: 36px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--muted); opacity: .45; }
+  dialog:not(#menu, .busy):not([open]) { opacity: 1; transform: translateY(100%); }
+  @starting-style { dialog[open]:not(#menu, .busy) { opacity: 1; transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog:not(#menu, .busy), dialog:not(#menu)::backdrop { transition: none; }
+}
+
+/* ---- Store app launch: the page's copy of the system splash, then a zoom into the app ---- */
+#splash { display: none; }
+html.native #splash { display: flex; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; background: #d96f4f; }
+/* Same size as the system one: Android's icon is 240dp with the shirt 180/432 of it; iOS fills the
+   screen's long side with a 2732px image whose shirt is 450px wide. */
+html.native #splash svg { width: 100px; height: auto; transform: translateY(2px); }
+html.ios #splash svg { width: calc(100vmax * 450 / 2732); }
+html.splash-out #splash { animation: splash-fade .52s cubic-bezier(.4, 0, .2, 1) forwards; pointer-events: none; }
+html.splash-out #splash svg { animation: splash-zoom .52s cubic-bezier(.5, 0, .2, 1) forwards; }
+html.splash-out #app { animation: app-in .5s .08s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes splash-fade { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes splash-zoom { 0% { transform: translateY(2px) scale(1); } 20% { transform: translateY(2px) scale(.88); } 100% { transform: translateY(2px) scale(6); } }
+@keyframes app-in { from { transform: scale(.94); opacity: .5; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html.splash-out #splash { animation-duration: .25s; }
+  html.splash-out #splash svg, html.splash-out #app { animation: none; }
+}
+
+/* Touch first (the store app): the focus a dialog, the viewer or a closed sheet hands on is for
+   screen readers, which draw their own cursor. No ring around it; text fields keep their border. */
+html.native :focus-visible:not(input, textarea, select) { outline: none; }
+html.native button:focus-visible { box-shadow: none; }
+
+/* An undo snackbar and the statistics card share the bottom: the card steps up while it shows. */
+.stats-strip { transition: transform .3s cubic-bezier(.2,.9,.3,1), opacity .2s, bottom .25s cubic-bezier(.2,.9,.3,1); }
+body:has(> .snack:not(.out)) .stats-strip { bottom: calc(40px + 2rem + 64px + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); }
+html.native .item .pick:focus-visible { box-shadow: none; }
+
+/* Place icon before "A scuola da ieri" (viewer, edit dialog). */
+.since-ic { display: inline-flex; vertical-align: -3px; margin-right: 6px; }
+.since-ic svg { width: 16px; height: 16px; }
+.since-ic.school { color: var(--school-ic); }
+.since-ic.home { color: var(--home-ic); }
+#viewer .since-ic { color: inherit; }
+
+/* Store app too old for the server: one screen, nothing behind it reachable. */
+.update-wall { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px max(28px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(32px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(28px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--bg); text-align: center; }
+.update-wall img { border-radius: 18px; }
+.update-wall h2 { margin: 8px 0 0; font-size: 1.375rem; }
+.update-wall p { margin: 0; max-width: 22rem; color: var(--muted); line-height: 1.5; }
+.update-wall button { margin-top: 12px; min-height: 48px; padding: 0 28px; border-radius: var(--r-pill); background: var(--accent-strong); color: var(--bg); font-weight: 700; }

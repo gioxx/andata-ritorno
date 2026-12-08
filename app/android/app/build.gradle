@@ -1,0 +1,98 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// The store version is the web app's (app/package.json); the build number comes from CI
+// (AR_VERSION_CODE = the release workflow's run number), so every upload to Play is higher.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def appVersionCode = (System.getenv('AR_VERSION_CODE') ?: '1') as int
+// Release signing: the upload key from the repo secrets, decoded by the workflow; absent locally.
+// It signs the Play upload (Google re-signs it) and the direct APK as is: never change it, or
+// installed copies can no longer take an update.
+def uploadKey = System.getenv('ANDROID_UPLOAD_KEY_FILE')
+
+android {
+    namespace = "org.gxware.ar"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "org.gxware.ar"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode appVersionCode
+        versionName appVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Two channels from the same code. direct: the APK published on GitHub Releases, which
+    // installs its own updates (UpdatePlugin, src/direct). play: the Google Play bundle, without
+    // the updater or its permission (Play forbids both).
+    flavorDimensions = ['channel']
+    productFlavors {
+        direct { dimension 'channel' }
+        play { dimension 'channel' }
+    }
+    buildFeatures {
+        buildConfig = true // BuildConfig.VERSION_CODE and DEBUG, read by the updater
+    }
+    // Fixed debug key, committed on purpose (it signs test builds only, never a store release): every
+    // CI run would otherwise sign with a fresh random key, and Android refuses to install a build
+    // over the previous one when the keys differ.
+    signingConfigs {
+        debug {
+            storeFile file('debug.p12')
+            storeType 'pkcs12'
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        if (uploadKey) {
+            release {
+                storeFile file(uploadKey)
+                storeType 'pkcs12'
+                storePassword System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            if (uploadKey) signingConfig signingConfigs.release
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

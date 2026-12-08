@@ -9,3 +9,8 @@ try {
   if (l !== 'it' && l !== 'en') l = String(navigator.language || '').toLowerCase().indexOf('it') === 0 ? 'it' : 'en'
   document.documentElement.lang = l
 } catch (e) {}
+// Native app (Capacitor's bridge runs first): html.native and html.android / html.ios for styles.
+try {
+  var cap = window.Capacitor
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) document.documentElement.classList.add('native', cap.getPlatform())
+} catch (e) {}

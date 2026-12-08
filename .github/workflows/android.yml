@@ -1,0 +1,40 @@
+# Builds the Android app (Capacitor, app/android) into a debug APK to install on a test phone.
+# Nothing to install on a Mac: the runner has the Android SDK. Download the APK from the run's
+# artifacts. The direct flavour (the one published on GitHub Releases), with the fixed debug key;
+# its updater stays off in debug builds. Releases: android-release.yml.
+name: android
+on:
+  workflow_dispatch:
+  push:
+    branches: [native-capacitor]
+    paths: ['app/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the Capacitor 9 CLI needs Node 24+
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+        working-directory: app
+      - run: npm run build && npx cap sync android
+        working-directory: app
+      - run: ./gradlew assembleDirectDebug
+        working-directory: app/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-debug-apk
+          path: app/android/app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          retention-days: 14

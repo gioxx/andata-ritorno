@@ -9,6 +9,7 @@ import { getMeta } from '../db.js'
 import { getFamily } from '../sync/family.js'
 import { familyHooks } from './familyDialogs.js'
 import { t } from '../i18n.js'
+import { showAlert, askConfirm } from './ask.js'
 
 let busyDlg = null
 
@@ -33,10 +34,10 @@ function ask(html, { collect } = {}) {
   document.body.append(d)
   return new Promise((resolve) => {
     let result = null
-    d.addEventListener('click', (e) => {
+    d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-result]')
       if (!b) return
-      const choice = confirmedChoice(b.dataset.result, () => confirm(t('import.confirmPartial')))
+      const choice = await confirmedChoice(b.dataset.result, () => askConfirm(t('import.confirmPartial')))
       if (choice === undefined) return // declined: later dismissal must resolve null, not this button
       result = collect && choice ? { result: choice, value: collect(d) } : choice
       d.close()
@@ -85,7 +86,7 @@ export async function importFile(db, file) {
     }))
   } catch (e) {
     const msg = importErrorMessage(e)
-    if (msg) alert(msg)
+    if (msg) await showAlert(msg)
     else reportError(e)
     return
   }
@@ -93,7 +94,7 @@ export async function importFile(db, file) {
   // A failed read only costs an extra reminder.
   const lastBackupAt = await getMeta(db, 'lastBackupAt').catch(() => null)
   await showMessage(importDoneText(formatSummary(summary), lastBackupAt))
-  if (reloadError) alert(t('import.reloadFailed', { message: reloadError?.message ?? reloadError }))
+  if (reloadError) await showAlert(t('import.reloadFailed', { message: reloadError?.message ?? reloadError }))
   // A backup made in a family carries its kit: a phone outside any family can rejoin with it.
   if (summary.familyKit && !(await getFamily(db).catch(() => true))) {
     const go = await ask(`<h3>${t('family.restore')}</h3><p>${t('import.kitFound')}</p>

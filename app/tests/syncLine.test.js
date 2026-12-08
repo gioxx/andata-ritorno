@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { syncLineText, renderSyncLine, enableSyncLine, initPullToRefresh, syncProgress, progressText, paintSyncLine, patchSyncLine, scheduleSyncLinePatch } from '../src/ui/syncLine.js'
+import { syncLineText, renderSyncLine, enableSyncLine, initPullToRefresh, syncProgress, progressText, paintSyncLine, patchSyncLine, scheduleSyncLinePatch, noteManualSync, bannerDecision } from '../src/ui/syncLine.js'
 import { setLang } from '../src/i18n.js'
 import { store } from '../src/store.js'
 import { syncStatus } from '../src/sync/engine.js'
@@ -83,11 +83,8 @@ describe('progress bar', () => {
   beforeEach(() => { saved = { ...syncStatus }; document.body.innerHTML = '' })
   afterEach(() => { enableSyncLine(false); Object.assign(syncStatus, saved); setLang('it'); document.body.innerHTML = '' })
   const draw = () => {
-    const root = document.createElement('div')
-    root.innerHTML = renderSyncLine()
-    document.body.append(root)
-    paintSyncLine(root)
-    return root
+    paintSyncLine(document.body)
+    return document.getElementById('syncbanner')
   }
 
   it('phase texts in both languages', () => {
@@ -129,6 +126,7 @@ describe('progress bar', () => {
   it('indeterminate: no values, the animated class', () => {
     Object.assign(syncStatus, { state: 'syncing', progress: { phase: 'pull', done: 0, total: null }, photoDownloads: null })
     enableSyncLine(true)
+    noteManualSync() // a pull the user asked for: shown while it runs
     const bar = draw().querySelector('[role="progressbar"]')
     expect(bar.classList.contains('indeterminate')).toBe(true)
     expect(bar.hasAttribute('aria-valuenow')).toBe(false)
@@ -138,7 +136,8 @@ describe('progress bar', () => {
   it('no bar when idle, and nothing at all outside a family', () => {
     Object.assign(syncStatus, { state: 'idle', lastSyncAt: new Date().toISOString(), progress: null, photoDownloads: null })
     enableSyncLine(true)
-    const root = draw()
+    const root = document.createElement('div')
+    root.innerHTML = renderSyncLine()
     expect(root.querySelector('.syncline')).not.toBeNull()
     expect(root.querySelector('[role="progressbar"]')).toBeNull()
     expect(root.querySelector('.syncbar').getAttribute('aria-busy')).toBe('false')
@@ -176,23 +175,22 @@ describe('scheduleSyncLinePatch', () => {
   afterEach(() => { vi.useRealTimers(); enableSyncLine(false); Object.assign(syncStatus, saved); document.body.innerHTML = '' })
 
   it('coalesces ticks into at most one repaint per 100 ms, painting the latest status', () => {
-    Object.assign(syncStatus, { state: 'syncing', progress: { phase: 'push', done: 0, total: 10 }, photoDownloads: null })
+    Object.assign(syncStatus, { state: 'syncing', progress: { phase: 'upload-photos', done: 0, total: 10 }, photoDownloads: null })
     enableSyncLine(true)
-    const root = document.createElement('div')
-    root.innerHTML = renderSyncLine()
-    document.body.append(root)
+    paintSyncLine(document.body)
+    const root = document.getElementById('syncbanner')
     const now = () => root.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')
     vi.advanceTimersByTime(1000) // well past any earlier repaint
     for (const done of [1, 2, 3]) {
-      syncStatus.progress = { phase: 'push', done, total: 10 }
+      syncStatus.progress = { phase: 'upload-photos', done, total: 10 }
       scheduleSyncLinePatch(root)
     }
     expect(now()).toBe('0') // nothing synchronous
     vi.advanceTimersByTime(0)
     expect(now()).toBe('3') // one repaint, the latest value
-    syncStatus.progress = { phase: 'push', done: 4, total: 10 }
+    syncStatus.progress = { phase: 'upload-photos', done: 4, total: 10 }
     scheduleSyncLinePatch(root)
-    syncStatus.progress = { phase: 'push', done: 5, total: 10 }
+    syncStatus.progress = { phase: 'upload-photos', done: 5, total: 10 }
     scheduleSyncLinePatch(root)
     vi.advanceTimersByTime(99)
     expect(now()).toBe('3') // still inside the 100 ms window
@@ -255,5 +253,45 @@ describe('initPullToRefresh', () => {
       pull(document.body)
       expect(fn).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('pull indicator', () => {
+  it('follows the finger less and less, never past 80 px', async () => {
+    const { pullOffset } = await import('../src/ui/syncLine.js')
+    expect(pullOffset(0)).toBe(0)
+    expect(pullOffset(-20)).toBe(0)
+    expect(pullOffset(70)).toBeGreaterThan(25)
+    expect(pullOffset(140) - pullOffset(70)).toBeLessThan(pullOffset(70))
+    expect(pullOffset(10000)).toBeLessThanOrEqual(80)
+  })
+})
+
+describe('sync banner: when it shows', () => {
+  const T = 1_000_000
+  const base = { state: 'idle', lastSyncAt: 'a', lastChanges: { count: 0, by: null }, movedOrphans: 0, progress: null, photoDownloads: null }
+  const dec = (status, o = {}) => bannerDecision({ status: { ...base, ...status }, prev: { state: 'idle', lastSyncAt: 'a' }, manual: false, now: T, flashUntil: 0, ...o })
+
+  it('stays hidden for a background sync that brought nothing', () => {
+    expect(dec({ state: 'syncing', progress: { phase: 'pull', done: 0, total: null } }).show).toBe(false)
+    expect(dec({ lastSyncAt: 'b' }).show).toBe(false)
+  })
+  it('shows a sync the user asked for, then says it is done for a few seconds', () => {
+    expect(dec({ state: 'syncing' }, { manual: true })).toEqual({ show: true, flashUntil: 0, manual: true })
+    const done = dec({ lastSyncAt: 'b' }, { manual: true })
+    expect(done.show).toBe(true)
+    expect(done.manual).toBe(false)
+    expect(done.flashUntil).toBeGreaterThan(T)
+    expect(dec({}, { flashUntil: done.flashUntil, now: done.flashUntil + 1 }).show).toBe(false)
+  })
+  it('flashes changes from another phone and going offline', () => {
+    expect(dec({ lastSyncAt: 'b', lastChanges: { count: 2, by: 'd1' } }).show).toBe(true)
+    expect(dec({ state: 'offline' }).show).toBe(true)
+    expect(dec({ state: 'offline' }, { prev: { state: 'offline', lastSyncAt: 'a' } }).show).toBe(false)
+  })
+  it('shows photos in transit, and keeps errors and removal on screen', () => {
+    expect(dec({ state: 'syncing', progress: { phase: 'upload-photos', done: 1, total: 3 } }).show).toBe(true)
+    expect(dec({ state: 'error' }).show).toBe(true)
+    expect(dec({ state: 'removed' }).show).toBe(true)
   })
 })

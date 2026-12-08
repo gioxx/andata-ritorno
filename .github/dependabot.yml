@@ -1,5 +1,8 @@
-# Weekly dependency updates for the two npm projects (the landing has no dependencies).
-# Minor and patch bumps come grouped in one PR per project; majors stay separate for review.
+# Weekly dependency updates for the two npm projects (the landing has no dependencies), the
+# Android Gradle build and the GitHub Actions. Minor and patch bumps come grouped in one PR per
+# project; majors stay separate for review.
+# The native iOS app has no dependency file of its own: Capacitor's Swift package is a symlink
+# into node_modules/@capacitor/ios, so the npm entry below covers it.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,6 +12,9 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # core, cli, ios and android must stay on the same version (majors too): one PR for all.
+      capacitor:
+        patterns: ["@capacitor/*"]
       app-minor:
         update-types: [minor, patch]
   - package-ecosystem: npm
@@ -26,6 +32,17 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "@vitest/*"
         update-types: [version-update:semver-major]
+  # Android Gradle plugin, Google services plugin and the Gradle wrapper of app/android. The
+  # androidx versions in variables.gradle follow Capacitor's template: they move with Capacitor.
+  - package-ecosystem: gradle
+    directory: /app/android
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      android-minor:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
