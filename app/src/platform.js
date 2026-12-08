@@ -54,8 +54,8 @@ export const apiBase = () => (isNative() ? WEB_ORIGIN : '')
 export const isDirectApk = () => isNative() && globalThis.Capacitor?.isPluginAvailable?.('ArUpdate') === true
 
 /**
- * Buy buttons, prices and payment links: on the web and in the direct APK. The store apps (Google
- * Play, App Store) sell nothing (licences are bought on the web), so there they offer only "I
+ * Buy buttons, prices and payment links: on the web and in the direct APK. The store apps (App
+ * Store; Google Play, should the app go back there) sell nothing (licences are bought on the web), so there they offer only "I
  * already have a code". Payment links open in the system browser; the code comes back by email and
  * on the /unlock page, to paste in the app.
  */

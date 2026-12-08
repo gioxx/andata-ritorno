@@ -168,8 +168,8 @@ async function startApp() {
     // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
     // Links) and goes to the same screen as on the web (native.js counts a twice-reported launch link once).
     if (isNative()) {
-      // The Android APK from GitHub Releases updates itself (the Play and App Store builds have no
-      // ArUpdate plugin): a newer build is announced with the web app's notice.
+      // The Android APK from GitHub Releases updates itself (the App Store build has no ArUpdate
+      // plugin): a newer build is announced with the web app's notice.
       const updater = isDirectApk()
         ? Promise.all([import('@capacitor/core'), import('./ui/appUpdate.js')])
           .then(([core, m]) => m.initAppUpdate({ plugin: core.registerPlugin('ArUpdate'), toast: initUpdateToast }))
