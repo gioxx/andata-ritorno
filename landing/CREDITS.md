@@ -23,8 +23,8 @@ Attribution is not required but is listed for courtesy.
 | item-jacket.jpg | https://www.pexels.com/photo/a-purple-silk-jacket-with-red-lining-hanging-on-a-blue-hanger-6334403/ | Ksenia Chernaya | Pexels License |
 | item-bib.jpg | https://www.pexels.com/photo/minimalist-baby-clothing-on-clothesline-35727373/ | ALOK DAS | Pexels License |
 | item-shirt-pink.jpg (spare) | https://www.pexels.com/photo/flatlay-photo-of-a-red-long-sleeve-shirt-7988715/ | Dhanjit Sharma | Pexels License |
-| item-shirt-plaid.jpg (spare) | https://www.pexels.com/photo/clothing-apparel-for-boys-7988717/ | Dhanjit Sharma | Pexels License |
-| item-romper-pink.jpg (spare) | https://www.pexels.com/photo/baby-outfit-on-white-fabric-13076512/ | Fatma Gül | Pexels License |
+| item-shirt-plaid.jpg | https://www.pexels.com/photo/clothing-apparel-for-boys-7988717/ | Dhanjit Sharma | Pexels License |
+| item-romper-pink.jpg | https://www.pexels.com/photo/baby-outfit-on-white-fabric-13076512/ | Fatma Gül | Pexels License |
 | hero-1.jpg | https://www.pexels.com/photo/unrecognizable-woman-with-folded-clean-baby-clothes-7282428/ | Sarah Chai | Pexels License |
 | hero-2.jpg | https://unsplash.com/photos/AkPas1rErdE | CARMELA LUSTRE | Unsplash License |
 | hero-3.jpg | https://unsplash.com/photos/wFHaSqNxHm4 | jackson kondili | Unsplash License |

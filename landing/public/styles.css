@@ -368,3 +368,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .number-tiles li[hidden] { display: none; }
 .number-tiles b { display: block; font-size: var(--text-2xl); font-weight: 800; color: var(--color-ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .fingerprint code { overflow-wrap: anywhere; word-break: break-all; }
+/* Download badge, shaped like the store badges (black, outlined, icon + two lines). Our own, not Google's or Apple's. */
+.badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin-top: var(--space-md); }
+.badges .soon { font-size: var(--text-sm); font-weight: 700; color: var(--color-muted); }
+.store-badge { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 18px 6px 14px; border-radius: 10px; background: #000; color: #fff; border: 1px solid #a6a6a6; text-decoration: none; line-height: 1.1; font-size: 1.25rem; font-weight: 700; }
+.store-badge:hover { background: #1a1a1a; color: #fff; }
+.store-badge small { display: block; font-size: 0.6875rem; font-weight: 500; letter-spacing: .02em; }
+.store-badge .badge-ic { width: 30px; height: 30px; flex: none; color: #3ddc84; }
