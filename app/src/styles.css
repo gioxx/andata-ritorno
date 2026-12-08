@@ -161,7 +161,12 @@ dialog .since:empty { display: none; }
 #viewer .vbot .vclose { background: #fff; color: #111; }
 #viewer .stage { flex: 1; min-height: 0; margin: 0 max(10px, var(--safe-area-inset-right, env(safe-area-inset-right))) 0 max(10px, var(--safe-area-inset-left, env(safe-area-inset-left))); border-radius: 16px; touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 #viewer img { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 50% 50%; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
-#viewer img.snap { transition: transform .18s ease-out; }
+#viewer img.snap { transition: transform .18s ease-out, opacity .15s ease-out; }
+#viewer img { transition: opacity .15s ease-out; }
+/* Dragging the photo down to close (--dismiss 0 -> 1, viewer.js): backdrop and controls fade. */
+#viewer { background: rgba(15,12,10, calc(.97 * (1 - var(--dismiss, 0)))); }
+#viewer > :not(.stage) { opacity: calc(1 - var(--dismiss, 0) * 2); }
+#viewer.settle, #viewer.settle > :not(.stage) { transition: background-color .2s ease-out, opacity .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { #viewer img.snap { transition: none; } }
 dialog .edit-preview { display: block; height: 96px; width: 96px; margin: 0 auto 12px; object-fit: contain; transition: transform .18s ease-out; border-radius: var(--r-tile); background: var(--tile); }
 dialog .edit-preview[hidden] { display: none; }

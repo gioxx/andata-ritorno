@@ -6,7 +6,7 @@ import { hooks } from './render.js'
 import { openEditItem, reportError, openModal } from './dialogs.js'
 import { closeIcon, rotateIcon, chevronLeftIcon, chevronRightIcon } from './icons.js'
 import { viewerAction, idleRotation } from './rotation.js'
-import { pinch, swipeIntent, stepIndex, containSize, clampPan, refit, DOUBLE_TAP_SCALE } from './gesture.js'
+import { pinch, pinchLive, swipeIntent, stepIndex, containSize, refit, rubber, rubberPan, flingStep, releaseVelocity, dismissProgress, DOUBLE_TAP_SCALE, STOP_V } from './gesture.js'
 import { t as tr, onLangChange } from '../i18n.js'
 import { sinceText } from './since.js'  // `t` is the pan/zoom state here
 
@@ -29,6 +29,9 @@ let drag = null, base = null, lastTap = null
 let rot = idleRotation() // pending rotation (see rotation.js); nothing is saved until Salva
 let angle = 0 // degrees shown, keeps growing so a turn never spins back
 let busy = false // encoding + saving a rotation
+let fling = 0 // requestAnimationFrame id of a running fling
+let samples = [] // last pointer positions, for the release velocity
+let moving = false // a slide to the next photo or a close is animating
 let release = () => {} // gives focus back and un-inerts the page (see openModal)
 
 function ensureDom() {
@@ -66,6 +69,7 @@ function ensureDom() {
   s.addEventListener('pointercancel', (e) => onUp(e, false))
   dom.img.addEventListener('load', () => {
     content = containSize(vp.w, vp.h, dom.img.naturalWidth, dom.img.naturalHeight)
+    dom.img.style.opacity = ''
   })
   // Rotating the phone or resizing the window changes the stage: recompute size and pan bounds.
   const onResize = () => {
@@ -150,7 +154,7 @@ function run(event) {
       dom.img.classList.add('snap')
       draw()
     } else if (fx === 'discard') exitPending()
-    else if (fx === 'close') close()
+    else if (fx === 'close') close(true)
     else if (fx === 'commit') commitRotation()
   }
 }
@@ -184,6 +188,61 @@ const rel = (p) => {
   return { x: p.x - (r.left + r.width / 2), y: p.y - (r.top + r.height / 2) }
 }
 
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const canAnimate = (el) => typeof el.animate === 'function' && !reducedMotion()
+/** 0 -> 1 while the photo is dragged down: the backdrop and the controls fade (styles.css). */
+const setDismiss = (p) => dom.el.style.setProperty('--dismiss', String(p))
+
+function stopFling() {
+  if (fling) cancelAnimationFrame(fling)
+  fling = 0
+}
+/** Let a zoomed photo glide on after a quick pan, slowing down, stopping at its edges. */
+function startFling(v) {
+  let st = { x: t.x, y: t.y, vx: v.x, vy: v.y }
+  let last = performance.now()
+  const frame = (now) => {
+    st = flingStep(st, Math.min(now - last, 50), t.s, vp, content)
+    last = now
+    setT({ s: t.s, x: st.x, y: st.y })
+    fling = st.done ? 0 : requestAnimationFrame(frame)
+  }
+  fling = requestAnimationFrame(frame)
+}
+
+/** The grid tile of an item, if it is on screen: the viewer opens from it and closes back into it. */
+function tileOf(id) {
+  const img = document.querySelector(`#app .item[data-id="${CSS.escape(id)}"] img`)
+  if (!img) return null
+  const r = img.getBoundingClientRect()
+  return r.width && r.bottom > 0 && r.top < window.innerHeight ? r : null
+}
+/** Transform that puts the stage over a tile rectangle. */
+function toTile(a) {
+  const r = dom.stage.getBoundingClientRect()
+  const k = Math.max(a.width / r.width, a.height / r.height)
+  return `translate(${a.left + a.width / 2 - (r.left + r.width / 2)}px, ${a.top + a.height / 2 - (r.top + r.height / 2)}px) scale(${k})`
+}
+const EASE = 'cubic-bezier(.2, .8, .2, 1)'
+
+/** Next / previous with a slide: the photo leaves the way the finger went. */
+function slide(dir) {
+  if (!canAnimate(dom.img)) return step(dir)
+  moving = true
+  dom.img.classList.add('snap')
+  draw(dir === 'next' ? -vp.w : vp.w, 0, 1)
+  setTimeout(() => { moving = false; step(dir) }, 170)
+}
+
+/** Dragged down far enough: the photo drops away, then the viewer closes. */
+function dismiss() {
+  moving = true
+  dom.img.classList.add('snap')
+  draw(0, vp.h, 0.8)
+  setDismiss(1)
+  setTimeout(() => { moving = false; close() }, canAnimate(dom.img) ? 180 : 0)
+}
+
 async function show(i) {
   const d = dom
   index = i
@@ -194,8 +253,10 @@ async function show(i) {
   d.el.setAttribute('aria-label', it?.label || tr('viewer.title'))
   d.pos.textContent = tr('viewer.position', { label: it?.label || tr('common.unnamed'), n: i + 1, total: ids.length })
   refreshNav()
+  stopFling()
   setT({ s: 1, x: 0, y: 0 })
   content = vp
+  d.img.style.opacity = '0' // fades in once loaded (load listener)
   d.img.removeAttribute('src')
   if (!it) return
   try {
@@ -224,7 +285,7 @@ function refreshNav() {
 
 /** Go to the previous / next item (buttons, arrow keys, swipes). */
 function step(dir) {
-  if (busy || !allowed('swipe')) return
+  if (busy || moving || !allowed('swipe')) return
   const j = stepIndex(index, dir, ids.length)
   if (j !== null) show(j)
 }
@@ -242,7 +303,14 @@ export function openViewer(itemIds, startId) {
   vp = { w: r.width, h: r.height }
   history.pushState({ arViewer: true }, '')
   pushed = true
+  setDismiss(0)
   show(Math.max(0, ids.indexOf(startId)))
+  // Grows out of the tile that was tapped.
+  const from = canAnimate(d.stage) && tileOf(startId)
+  if (from) {
+    d.stage.animate([{ transform: toTile(from) }, { transform: 'none' }], { duration: 260, easing: EASE })
+    d.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+  }
 }
 
 function teardown() {
@@ -255,6 +323,8 @@ function teardown() {
   for (const u of urls.values()) URL.revokeObjectURL(u)
   urls.clear()
   pointers.clear()
+  stopFling()
+  moving = false
   drag = base = lastTap = null
   rot = idleRotation()
   angle = 0
@@ -262,13 +332,29 @@ function teardown() {
   release()
 }
 
-/** Close from the UI; popping our history entry keeps no stray entry behind. */
-function close() {
-  teardown()
-  if (pushed) { pushed = false; expectPop = true; history.back() }
+/**
+ * Close from the UI; popping our history entry keeps no stray entry behind.
+ * animate: shrink back into the item's tile when it is on screen (not when another dialog takes
+ * over, like Edit: focus must move to it at once).
+ */
+function close(animate = false) {
+  const done = () => {
+    teardown()
+    if (pushed) { pushed = false; expectPop = true; history.back() }
+  }
+  const to = animate && canAnimate(dom.stage) && tileOf(ids[index])
+  if (!to) return done()
+  moving = true
+  setT({ s: 1, x: 0, y: 0 })
+  dom.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+  const a = dom.stage.animate([{ transform: 'none' }, { transform: toTile(to) }], { duration: 220, easing: EASE })
+  a.finished.then(done, done).finally(() => { for (const x of dom.el.getAnimations?.() ?? []) x.cancel() })
 }
 
 function onDown(e) {
+  if (moving) return
+  stopFling()
+  samples = [{ t: e.timeStamp, x: e.clientX, y: e.clientY }]
   dom.stage.setPointerCapture?.(e.pointerId)
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   const r = dom.stage.getBoundingClientRect()
@@ -278,7 +364,7 @@ function onDown(e) {
     base = { t: { ...t }, mid: rel(mid(a, b)), dist: Math.hypot(a.x - b.x, a.y - b.y) || 1 }
     if (drag) drag.multi = true
   } else if (pointers.size === 1) {
-    drag = { sx: e.clientX, sy: e.clientY, t0: { ...t }, moved: false, multi: false }
+    drag = { sx: e.clientX, sy: e.clientY, t0: { ...t }, moved: false, multi: false, axis: null }
   }
 }
 
@@ -287,20 +373,30 @@ const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 function onMove(e) {
   if (!pointers.has(e.pointerId)) return
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  samples.push({ t: e.timeStamp, x: e.clientX, y: e.clientY })
+  if (samples.length > 8) samples.shift()
   if (rot.active) return // no pan / pinch / follow while a rotation is pending
   if (pointers.size >= 2 && base) {
     const [a, b] = [...pointers.values()]
     const ratio = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / base.dist
-    setT(pinch(base.t, base.mid, rel(mid(a, b)), ratio, vp, content))
+    setT(pinchLive(base.t, base.mid, rel(mid(a, b)), ratio, vp, content)) // elastic at the limits
     return
   }
   if (!drag) return
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy
   if (Math.hypot(dx, dy) > TAP_SLOP) drag.moved = true
-  if (t.s > 1) setT({ s: t.s, ...clampPan(drag.t0.x + dx, drag.t0.y + dy, t.s, vp, content) })
-  else if (!drag.multi) { // follow the finger a little so the swipe feels direct
-    if (Math.abs(dx) > Math.abs(dy)) draw(dx, 0, 1)
-    else draw(0, Math.max(0, dy), 1)
+  if (t.s > 1) { setT({ s: t.s, ...rubberPan(drag.t0.x + dx, drag.t0.y + dy, t.s, vp, content) }); return }
+  if (drag.multi) return
+  // At 1x the photo follows the finger along one axis, chosen by the first movement.
+  if (!drag.axis && drag.moved) drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+  if (drag.axis === 'x') {
+    const can = allowed('swipe') && stepIndex(index, dx < 0 ? 'next' : 'prev', ids.length) !== null
+    draw(can ? dx : rubber(dx, 0, 0, vp.w), 0, 1) // no photo that way: it resists
+  } else if (drag.axis === 'y') {
+    const down = Math.max(0, dy)
+    const p = dismissProgress(down, vp.h)
+    draw(dx * 0.4, down, 1 - p * 0.2)
+    setDismiss(p)
   }
 }
 
@@ -315,15 +411,30 @@ function onUp(e, ok) {
   if (pointers.size > 0 || !drag) return
   const d = drag
   drag = base = null
-  if (d.multi) { if (rot.active) return; if (t.s <= 1.02) setT({ s: 1, x: 0, y: 0 }, true); return }
+  if (d.multi) { // a pinch ended: settle inside the limits it stretched past
+    if (rot.active) return
+    const r = refit(t, vp, content)
+    return setT(r.s <= 1.02 ? { s: 1, x: 0, y: 0 } : r, true)
+  }
   const dx = e.clientX - d.sx, dy = e.clientY - d.sy
-  const intent = ok ? swipeIntent(dx, dy, t.s) : null
-  if (intent === 'close') return run('close')
+  const v = releaseVelocity(samples, e.timeStamp)
+  if (t.s > 1) { // zoomed: a pan ended
+    const r = refit(t, vp, content)
+    if (r.x !== t.x || r.y !== t.y) return setT(r, true) // pulled past an edge: spring back
+    if (ok && d.moved && Math.hypot(v.x, v.y) > STOP_V * 5) return startFling(v)
+    if (ok && !d.moved) return allowed('zoom') ? tap(e) : undefined
+    return
+  }
+  const intent = ok ? swipeIntent(d.axis === 'y' ? 0 : dx, d.axis === 'x' ? 0 : dy, t.s, v) : null
+  if (intent === 'close' && allowed('close')) return dismiss()
   if ((intent === 'next' || intent === 'prev') && allowed('swipe')) {
-    if (stepIndex(index, intent, ids.length) !== null) return step(intent)
+    if (stepIndex(index, intent, ids.length) !== null) return slide(intent)
   }
   if (ok && !d.moved) return allowed('zoom') ? tap(e) : undefined
   setT({ ...t }, true) // snap back from the follow offset
+  dom.el.classList.add('settle')
+  setDismiss(0)
+  setTimeout(() => dom.el.classList.remove('settle'), 200)
 }
 
 function tap(e) {
