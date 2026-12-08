@@ -102,13 +102,52 @@ jobs:
         with:
           name: ar-android-release
           path: dist
+      - name: Release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ github.run_number }}
+        run: |
+          sha=$(sha256sum dist/AR.apk | cut -d' ' -f1)
+          cert=$(echo "$DIRECT_APK_CERT" | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          cat > notes.md <<EOF
+          ## A/R $VERSION per Android
+
+          Pacchetto di installazione (APK) di A/R per Android, distribuito al di fuori di Google Play.
+
+          - **Installazione:** scaricare \`AR.apk\` dal telefono e aprirlo. Istruzioni complete: https://ar.gxware.org/android/
+          - **Aggiornamenti:** l'app installata rileva le versioni successive pubblicate qui e le propone automaticamente.
+          - **Requisiti:** Android 8.0 o successivo.
+
+          **Verifica**
+          - Certificato di firma (SHA-256): \`$cert\`
+          - \`AR.apk\` (SHA-256): \`$sha\`
+          - Build: $CODE
+
+          ---
+
+          ## A/R $VERSION for Android
+
+          Installation package (APK) of A/R for Android, distributed outside Google Play.
+
+          - **Installation:** download \`AR.apk\` on the phone and open it. Full instructions: https://ar.gxware.org/en/android/
+          - **Updates:** the installed app detects later versions published here and offers them automatically.
+          - **Requirements:** Android 8.0 or later.
+
+          **Verification**
+          - Signing certificate (SHA-256): \`$cert\`
+          - \`AR.apk\` (SHA-256): \`$sha\`
+          - Build: $CODE
+
+          \`android.json\` describes this release for the app's update check.
+          EOF
+          cat notes.md
       - name: GitHub release, marked latest (the installed apps update from it)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.build.outputs.version }}
+          CODE: ${{ github.run_number }}
         run: |
           gh release create "$TAG" dist/AR.apk dist/android.json --repo "$REPO" --verify-tag --latest \
-            --title "A/R $VERSION per Android" \
-            --notes "APK di A/R $VERSION per Android, firmato con la chiave di gioxx. Installazione e motivi: https://ar.gxware.org/android/ — l'app installata si aggiorna da sola da qui."
+            --title "A/R $VERSION per Android (build $CODE)" --notes-file notes.md
