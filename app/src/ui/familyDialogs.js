@@ -6,8 +6,9 @@ import { esc } from './esc.js'
 import { openModal, reportError, labelDialog } from './dialogs.js'
 import { familyError, devicesActions, dateText, licenceState, promoText } from './familyMenu.js'
 import { PRIVACY_URL, TERMS_URL } from '../legal.js'
+import { paymentsOn } from '../platform.js'
 
-const payments = import.meta.env.VITE_PAYMENTS === '1'
+const payments = paymentsOn()
 import { ago, enableSyncLine } from './syncLine.js'
 import { scanButton, scanQr } from './scan.js'
 import { syncStatus, syncNow, subscribeSync, isProgressOnly } from '../sync/engine.js'

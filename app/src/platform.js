@@ -47,6 +47,12 @@ export const webOrigin = () => (isNative() ? WEB_ORIGIN : globalThis.location?.o
 /** Prefix for /api/* calls: none on the web (same origin), the web app's origin in the native app. */
 export const apiBase = () => (isNative() ? WEB_ORIGIN : '')
 
+/**
+ * Buy buttons, prices and payment links: on the web only. The store apps sell nothing (licences are
+ * bought on the web), so there they offer only "I already have a code".
+ */
+export const paymentsOn = () => import.meta.env.VITE_PAYMENTS === '1' && !isNative()
+
 /** The native app counts as installed: no "add to Home screen" hints there. */
 export const isStandalone = () =>
   isNative() || (window.matchMedia?.('(display-mode: standalone)').matches ?? false) || navigator.standalone === true

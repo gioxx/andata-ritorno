@@ -3,10 +3,13 @@ import { loadAll, getPhoto, getMeta, setMeta } from '../db.js'
 import { buildZip } from './zip.js'
 import { getFamily, kitOf } from '../sync/family.js'
 import { t } from '../i18n.js'
+import { isNative } from '../platform.js'
 
 // iOS Safari 15+ shares ZIP files through the same API; if the gesture expired it throws and we download.
 /** @returns {Promise<boolean>} false when sharing files is not supported */
 async function defaultShare(file) {
+  // The native app's WebView can neither share files nor download a blob: the system share sheet does it.
+  if (isNative()) return (await import('../native.js')).shareFile(file, t('export.shareTitle'))
   if (!navigator.canShare?.({ files: [file] })) return false
   await navigator.share({ files: [file], title: t('export.shareTitle') })
   return true

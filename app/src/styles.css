@@ -33,7 +33,7 @@ body { margin: 0; font-family: var(--font); font-weight: 500; background: var(--
 /* ---- Main screen (visual option Y) ---- */
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 #app { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
-header { padding: calc(18px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background: var(--surface); }
+header { padding: calc(18px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(16px, var(--safe-area-inset-right, env(safe-area-inset-right))) 10px max(16px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--surface); }
 .row1 { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .row1 h1 { margin-right: auto; }
 .tagtoggle { border-radius: 50%; }
@@ -49,8 +49,8 @@ html.in-family { overscroll-behavior-y: contain; } /* pull-to-refresh is ours, n
 /* Sync status bar: right under the tabs, stuck to the top (below the status bar) while the list scrolls.
    The header stays above it while both are on screen; ::before fills the safe area once it is stuck. */
 header { position: relative; z-index: 4; }
-.syncbar { position: sticky; top: env(safe-area-inset-top); z-index: 3; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); background: var(--surface); }
-.syncbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--surface); }
+.syncbar { position: sticky; top: var(--safe-area-inset-top, env(safe-area-inset-top)); z-index: 3; padding: 0 max(16px, var(--safe-area-inset-right, env(safe-area-inset-right))) 0 max(16px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--surface); }
+.syncbar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--safe-area-inset-top, env(safe-area-inset-top)); background: var(--surface); }
 .syncline { display: block; width: 100%; min-height: 44px; padding: 6px 4px 8px; font-size: 0.75rem; color: var(--muted); text-align: center; background: none; }
 .syncprog { padding: 0 4px 8px; }
 .syncprog .track { position: relative; height: 4px; border-radius: var(--r-pill); background: var(--chip); overflow: hidden; }
@@ -63,7 +63,7 @@ header { position: relative; z-index: 4; }
   .syncprog .track.indeterminate > i { width: 100%; animation: none; opacity: .5; }
 }
 .syncline.removed { color: var(--fg); font-weight: 700; }
-main { flex: 1; padding: 8px max(12px, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+main { flex: 1; padding: 8px max(12px, var(--safe-area-inset-right, env(safe-area-inset-right))) calc(6rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(12px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 section { border-radius: var(--r-section); padding: 12px; margin-bottom: 10px; }
 section.school { background: var(--school); box-shadow: inset 3px 0 0 var(--school-stripe); }
 section.home { background: var(--home); box-shadow: inset 3px 0 0 var(--home-stripe); }
@@ -88,7 +88,7 @@ section h2 { display: flex; justify-content: space-between; align-items: center;
 .unsaved { display: flex; align-items: center; gap: 8px; margin: 4px 4px 10px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 0.8125rem; font-weight: 600; }
 .unsaved span { flex: 1; }
 .unsaved button { min-height: 44px; padding: 7px 12px; border-radius: var(--r-pill); background: var(--accent-strong); color: var(--bg); font-weight: 700; }
-.bar { flex-wrap: wrap; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: flex; gap: 8px; padding: 12px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: var(--surface); }
+.bar { flex-wrap: wrap; position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; max-width: 640px; margin: 0 auto; display: flex; gap: 8px; padding: 12px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--surface); }
 .bar button { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px 16px; border-radius: var(--r-pill); font-weight: 700; font-size: 0.875rem; text-align: center; }
 .bar .primary { flex: 1; background: var(--accent-strong); color: var(--bg); }
 .bar .ghost { background: var(--chip); }
@@ -101,7 +101,7 @@ section h2 { display: flex; justify-content: space-between; align-items: center;
 @media (max-width: 380px) { .bar:has(> button:nth-child(5)) button { padding-left: 6px; padding-right: 6px; } }
 
 /* ---- Dialogs (add flow) ---- */
-dialog { max-height: calc(90dvh - env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: var(--r-section); padding: 18px; background: var(--surface); color: var(--fg); width: min(92vw, 360px); font-family: var(--font); }
+dialog { max-height: calc(90dvh - var(--safe-area-inset-bottom, env(safe-area-inset-bottom))); overflow-y: auto; border: 0; border-radius: var(--r-section); padding: 18px; background: var(--surface); color: var(--fg); width: min(92vw, 360px); font-family: var(--font); }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 /* An open dialog keeps the scroll to itself: the page under it does not move. */
 dialog { overscroll-behavior: contain; }
@@ -147,7 +147,7 @@ dialog button[data-buy] { margin-bottom: 12px; }
 dialog button[data-buy] small { display: block; margin-top: 2px; font-size: 0.75rem; font-weight: 500; opacity: .8; }
 #viewer { position: fixed; inset: 0; z-index: 10; background: rgba(15,12,10,.97); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; display: flex; flex-direction: column; }
 #viewer[hidden] { display: none; }
-#viewer .vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left)); }
+#viewer .vbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 12px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 #viewer .vhead { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #viewer .vlabel { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewer .vlabel:empty { display: none; }
@@ -155,11 +155,11 @@ dialog button[data-buy] small { display: block; margin-top: 2px; font-size: 0.75
 dialog .since { margin: -6px 0 12px; font-size: 0.8125rem; color: var(--muted); }
 dialog .since:empty { display: none; }
 #viewer .vx { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; }
-#viewer .vhint { margin: 0; padding: 10px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left)); text-align: center; font-size: 0.75rem; color: #ddd; }
-#viewer .vbot { display: flex; gap: 8px; padding: 6px max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+#viewer .vhint { margin: 0; padding: 10px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 4px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); text-align: center; font-size: 0.75rem; color: #ddd; }
+#viewer .vbot { display: flex; gap: 8px; padding: 6px max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(18px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
 #viewer .vbot button { flex: 1; min-height: 44px; padding: 13px; border-radius: var(--r-pill); background: rgba(255,255,255,.15); color: #fff; font-weight: 700; font-size: 0.875rem; }
 #viewer .vbot .vclose { background: #fff; color: #111; }
-#viewer .stage { flex: 1; min-height: 0; margin: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); border-radius: 16px; touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#viewer .stage { flex: 1; min-height: 0; margin: 0 max(10px, var(--safe-area-inset-right, env(safe-area-inset-right))) 0 max(10px, var(--safe-area-inset-left, env(safe-area-inset-left))); border-radius: 16px; touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 #viewer img { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 50% 50%; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
 #viewer img.snap { transition: transform .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { #viewer img.snap { transition: none; } }
@@ -168,7 +168,7 @@ dialog .edit-preview[hidden] { display: none; }
 
 /* ---- Menu drawer, import flow ---- */
 #menu { margin: 0; inset: 0 0 0 auto; width: min(82vw, 320px); height: 100dvh; max-height: 100dvh; max-width: none;
-  border-radius: 16px 0 0 16px; padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 16px;
+  border-radius: 16px 0 0 16px; padding: calc(16px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(16px, var(--safe-area-inset-right, env(safe-area-inset-right))) max(16px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom))) 16px;
   transform: translateX(100%); transition: transform .25s ease, display .25s allow-discrete, overlay .25s allow-discrete; }
 #menu[open] { transform: none; display: flex; flex-direction: column; }
 @starting-style { #menu[open] { transform: translateX(100%); } }
@@ -264,8 +264,8 @@ dialog #catDefaults[hidden] { display: none; }
 .item .pick:focus-visible { outline-offset: -6px; box-shadow: inset 0 0 0 3px #fff; }
 #viewer :focus-visible { outline-color: #fff; }
 #viewer .vnav { position: absolute; top: 50%; z-index: 2; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
-#viewer .vnav.prev { left: max(14px, env(safe-area-inset-left)); }
-#viewer .vnav.next { right: max(14px, env(safe-area-inset-right)); }
+#viewer .vnav.prev { left: max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); }
+#viewer .vnav.next { right: max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))); }
 #viewer .vnav[hidden] { display: none; }
 #viewer .vnav:disabled { opacity: .35; }
 
@@ -276,14 +276,14 @@ input, textarea, select { font-size: max(1rem, 16px); }
 .welcome .install { text-align: left; font-size: 0.8125rem; color: var(--muted); }
 .welcome .install p { margin: 0 0 4px; }
 .welcome .install ol { margin: 0; padding-left: 20px; line-height: 1.6; }
-.ios-banner { background: var(--accent-strong); color: var(--bg); padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); font-size: 0.8125rem; line-height: 1.5; }
+.ios-banner { background: var(--accent-strong); color: var(--bg); padding: calc(10px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(14px, var(--safe-area-inset-right, env(safe-area-inset-right))) 10px max(14px, var(--safe-area-inset-left, env(safe-area-inset-left))); font-size: 0.8125rem; line-height: 1.5; }
 .ios-banner p { margin: 0 0 4px; }
 .ios-banner ol { margin: 0 0 8px; padding-left: 20px; }
 .ios-banner .ios-ok { min-height: 44px; padding: 8px 18px; border-radius: var(--r-pill); background: var(--bg); color: var(--fg); font-weight: 700; }
 .ios-banner :focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 
 /* ---- Install strip, app dialogs ---- */
-.install-strip { display: flex; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); background: var(--chip); font-size: 0.8125rem; line-height: 1.4; }
+.install-strip { display: flex; align-items: center; gap: 8px; padding: calc(6px + var(--safe-area-inset-top, env(safe-area-inset-top))) max(12px, var(--safe-area-inset-right, env(safe-area-inset-right))) 6px max(12px, var(--safe-area-inset-left, env(safe-area-inset-left))); background: var(--chip); font-size: 0.8125rem; line-height: 1.4; }
 .install-strip p { margin: 0; flex: 1; }
 .install-strip button { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--r-pill); font-weight: 700; }
 .install-strip .strip-go { background: var(--accent-strong); color: var(--bg); }
@@ -301,7 +301,7 @@ dialog .wipe-actions { display: flex; flex-direction: column; gap: 8px; }
 dialog .wipe-actions > button.cancel { margin-top: 0; }
 
 /* ---- Update notice ---- */
-.update-toast { position: fixed; left: 0; right: 0; bottom: calc(40px + 2rem + max(14px, env(safe-area-inset-bottom))); z-index: 5; max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 0.8125rem; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.update-toast { position: fixed; left: 0; right: 0; bottom: calc(40px + 2rem + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); z-index: 5; max-width: 600px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 0.8125rem; line-height: 1.4; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .update-toast[hidden] { display: none; }
 .update-toast .msg { flex: 1; }
 .update-toast .hint { display: block; opacity: .8; font-size: 0.75rem; }
@@ -348,3 +348,11 @@ dialog .scanVideo { display: block; width: 100%; max-height: 55vh; margin-bottom
 .page #unlockBody { display: flex; flex-direction: column; gap: 12px; }
 .page .pageLink { color: var(--accent-strong); font-weight: 700; padding: 12px; }
 dialog p.plain a { color: var(--accent-strong); font-weight: 600; }
+
+/* ---- Native app (html.native, set by prepaint.js): behave like an app, not a web page ---- */
+html.native { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+html.native body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Text the user types, or may want to copy (recovery kit, licence code). */
+html.native :is(input, textarea, [contenteditable], .kitText, .unlockCode) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+html.native button:not(:disabled):active { transform: scale(.97); transition: transform .08s ease-out; }
+@media (prefers-reduced-motion: reduce) { html.native button:active { transform: none; } }

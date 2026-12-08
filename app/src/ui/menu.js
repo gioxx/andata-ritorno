@@ -10,7 +10,7 @@ import { keepFocus } from './focus.js'
 import { withBusy, importFile, pickImportFile } from './importFlow.js'
 import { getTheme, setTheme } from '../theme.js'
 import { t, getLang, getLangChoice, setLang, onLangChange } from '../i18n.js'
-import { currentPlatform, isStandalone, openExternal } from '../platform.js'
+import { currentPlatform, isStandalone, openExternal, paymentsOn } from '../platform.js'
 import { PRIVACY_URL } from '../legal.js'
 import { canPromptInstall, promptInstall } from '../install.js'
 import { openInstallSteps, openUninstallSteps } from './appDialogs.js'
@@ -27,7 +27,7 @@ import { backupInfoLine, persistLine, removeTodo, failureRow, exportErrorMessage
 let dlg = null
 let db = null
 
-const payments = import.meta.env.VITE_PAYMENTS === '1'
+const payments = paymentsOn()
 /** Payment Links open in a new tab; with payments off the row falls back to typing a code. */
 const openPayment = (link) => (payments && link ? window.open(link, '_blank', 'noopener') : openCodeDialog())
 

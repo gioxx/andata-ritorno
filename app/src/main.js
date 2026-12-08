@@ -33,7 +33,10 @@ import { VERSION } from './ui/about.js';
 import { t, onLangChange } from './i18n.js';
 
 // The native app ships its files in the package and updates through the store: no service worker there.
-if (!isNative()) {
+if (isNative()) {
+  // Back button, system bar icons: loaded only inside the app.
+  import('./native.js').then((m) => m.initNative()).catch(reportError);
+} else {
   // A waiting version is announced, never applied by surprise; ignored, it applies on the next full reopen.
   initUpdateToast((handlers) => registerSW(handlers));
   initInstall(); // the browser may fire beforeinstallprompt before the UI is ready
