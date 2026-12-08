@@ -166,7 +166,7 @@ async function startApp() {
     if (route.page === 'join') familyHooks.onJoinInvite(route.invite).catch(reportError);
     if (route.page === 'licence') familyHooks.onLicence(route.linkToken).catch(reportError);
     // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
-    // Links) and goes to the same screen as on the web. Some systems report the launch link twice.
+    // Links) and goes to the same screen as on the web (native.js counts a twice-reported launch link once).
     if (isNative()) {
       // The Android APK from GitHub Releases updates itself (the Play and App Store builds have no
       // ArUpdate plugin): a newer build is announced with the web app's notice.
@@ -182,10 +182,7 @@ async function startApp() {
         const direct = await updater;
         m.showUpdateWall(direct ? null : url, direct ? (say) => direct.installNow(say) : undefined);
       }).catch(() => {});
-      let last = '';
       import('./native.js').then((m) => m.onAppLink((url) => {
-        if (url === last) return;
-        last = url;
         let r;
         try { const u = new URL(url); r = routeOf(u.pathname, u.hash, u.search) } catch { return }
         if (r.page === 'join') familyHooks.onJoinInvite(r.invite).catch(reportError);
