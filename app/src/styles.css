@@ -405,7 +405,7 @@ dialog:not(#menu, .busy):not([open]) { opacity: 0; transform: scale(.96); }
 dialog:not(#menu)::backdrop { transition: background .25s, display .25s allow-discrete, overlay .25s allow-discrete; }
 @starting-style { dialog[open]:not(#menu)::backdrop { background: rgba(0,0,0,0); } }
 dialog.ask .plain { margin: 0 0 16px; line-height: 1.5; }
-dialog button.danger-fill { background: var(--danger); color: #fff; border: 0; }
+dialog button.danger-fill { background: var(--danger); color: var(--bg); border: 0; } /* dark text on the light red of the dark theme */
 @media (max-width: 600px) {
   dialog:not(#menu, .busy) { margin: auto 0 0; width: 100%; max-width: none; border-radius: 24px 24px 0 0;
     max-height: calc(92dvh - var(--safe-area-inset-top, env(safe-area-inset-top)));
@@ -436,3 +436,13 @@ html.splash-out #app { animation: app-in .5s .08s cubic-bezier(.2, .9, .3, 1) bo
   html.splash-out #splash { animation-duration: .25s; }
   html.splash-out #splash svg, html.splash-out #app { animation: none; }
 }
+
+/* Touch first (the store app): the focus a dialog, the viewer or a closed sheet hands on is for
+   screen readers, which draw their own cursor. No ring around it; text fields keep their border. */
+html.native :focus-visible:not(input, textarea, select) { outline: none; }
+html.native button:focus-visible { box-shadow: none; }
+
+/* An undo snackbar and the statistics card share the bottom: the card steps up while it shows. */
+.stats-strip { transition: transform .3s cubic-bezier(.2,.9,.3,1), opacity .2s, bottom .25s cubic-bezier(.2,.9,.3,1); }
+body:has(> .snack:not(.out)) .stats-strip { bottom: calc(40px + 2rem + 64px + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); }
+html.native .item .pick:focus-visible { box-shadow: none; }
