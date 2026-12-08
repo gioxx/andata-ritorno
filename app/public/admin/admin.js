@@ -392,6 +392,7 @@ function render() {
   if (lu) {
     const wk = (w) => `settimana ${Number(w.slice(6))} · ${w.slice(0, 4)}`
     const weekS = [{ label: 'Telefoni', color: color.s3, values: lu.weeks.map((w) => w.n) }]
+    const PLATFORM_NAMES = { web: 'Web (browser o PWA)', android: 'App Android', ios: 'App iPhone' }
     const sumLast = lu.weeks.find((w) => w.week === lu.lastWeek)?.n ?? 0
     const order = ['0', '1-5', '6-20', '21+']
     const sorted = (rows) => order.map((b) => [b, n(rows.find((r) => r.b === b)?.n ?? 0)])
@@ -405,7 +406,8 @@ function render() {
       card(`Settimana scorsa: ${n(sumLast)} telefoni`, `${wk(lu.lastWeek)} · per fascia`, 'w4',
         sumLast ? split('Capi', sorted(lu.items)) : el('p', { class: 'empty', text: 'Nessun dato' }),
         sumLast ? split('Spostati in 7 giorni', sorted(lu.moves)) : null,
-        sumLast ? split('Versione', lu.versions.map((r) => [r.b, n(r.n)])) : null),
+        sumLast ? split('Versione', lu.versions.map((r) => [r.b, n(r.n)])) : null,
+        sumLast && lu.platforms?.length ? split('Piattaforma', lu.platforms.map((r) => [PLATFORM_NAMES[r.b] ?? r.b, n(r.n)])) : null),
     )
   }
 

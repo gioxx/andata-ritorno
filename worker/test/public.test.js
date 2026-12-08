@@ -53,24 +53,28 @@ describe('anonymous weekly ping', () => {
   });
 
   it('accepts only the three coarse fields: an extra field (an identifier) is refused', () => {
-    expect(validPing({ v: '3.1', items: '6-20', moves: '0' })).toEqual({ v: '3.1', items: '6-20', moves: '0' });
+    expect(validPing({ v: '3.1', items: '6-20', moves: '0' })).toEqual({ v: '3.1', items: '6-20', moves: '0', p: 'web' });
     expect(validPing({ v: '3.1', items: '6-20', moves: '0', id: 'abc' })).toBeNull();
     expect(validPing({ v: '3.1.0', items: '6-20', moves: '0' })).toBeNull();
     expect(validPing({ v: '3.1', items: '7', moves: '0' })).toBeNull();
     expect(validPing({ v: '3.1', items: '1-5' })).toBeNull();
     expect(validPing(['3.1', '1-5', '0'])).toBeNull();
+    expect(validPing({ v: '3.1', items: '6-20', moves: '0', p: 'ios' })).toEqual({ v: '3.1', items: '6-20', moves: '0', p: 'ios' });
+    expect(validPing({ v: '3.1', items: '6-20', moves: '0', p: 'windows' })).toBeNull();
   });
 
   it('adds one to the counters of the current week and stores nothing else', async () => {
     const week = isoWeek(new Date());
     expect((await ping({ v: '3.1', items: '6-20', moves: '1-5' })).status).toBe(204);
-    expect((await ping({ v: '3.1', items: '21+', moves: '1-5' }, '203.0.113.8')).status).toBe(204);
+    expect((await ping({ v: '3.1', items: '21+', moves: '1-5', p: 'android' }, '203.0.113.8')).status).toBe(204);
     const { results } = await env.DB.prepare('SELECT * FROM usage_weekly WHERE week = ? ORDER BY metric, bucket').bind(week).all();
     expect(results).toEqual([
       { week, metric: 'items', bucket: '21+', n: 1 },
       { week, metric: 'items', bucket: '6-20', n: 1 },
       { week, metric: 'moves', bucket: '1-5', n: 2 },
       { week, metric: 'phones', bucket: 'all', n: 2 },
+      { week, metric: 'platform', bucket: 'android', n: 1 },
+      { week, metric: 'platform', bucket: 'web', n: 1 }, // no platform: an older web app
       { week, metric: 'version', bucket: '3.1', n: 2 },
     ]);
     // Columns are week, metric, bucket, n: no address, no time, no identifier of any kind.
@@ -128,5 +132,23 @@ describe('anonymous weekly ping', () => {
     expect(await read()).toBeNull();
     await env.DB.prepare("UPDATE usage_weekly SET n = 37 WHERE week = ? AND metric = 'phones'").bind(last).run();
     expect(await read()).toBe(30);
+  });
+});
+
+describe('store app config', () => {
+  it('gives the minimum versions and store links, and nothing it cannot trust', async () => {
+    const { appConfig } = await import('../src/public.js');
+    expect(appConfig({ MIN_VERSION_ANDROID: '3.6.0', STORE_URL_ANDROID: 'https://play.google.com/store/apps/details?id=org.gxware.ar' })).toEqual({
+      minVersion: { android: '3.6.0', ios: null },
+      store: { android: 'https://play.google.com/store/apps/details?id=org.gxware.ar', ios: null },
+    });
+    expect(appConfig({ MIN_VERSION_IOS: 'latest', STORE_URL_IOS: 'javascript:alert(1)' })).toEqual({
+      minVersion: { android: null, ios: null }, store: { android: null, ios: null },
+    });
+  });
+  it('is served at /api/public/app', async () => {
+    const res = await worker.fetch(new Request('https://ar.test/api/public/app'), env, {});
+    expect(res.status).toBe(200);
+    expect(Object.keys(await res.json()).sort()).toEqual(['minVersion', 'store']);
   });
 });
