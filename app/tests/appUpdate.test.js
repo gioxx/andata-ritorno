@@ -14,6 +14,7 @@ function fakePlugin({ installed = 10, debug = false, manifest = release, install
     info: vi.fn(async () => ({ versionCode: installed, versionName: '3.5.0', debug })),
     check: vi.fn(async () => ({ manifest: JSON.stringify(manifest) })),
     install: vi.fn(install),
+    canInstall: vi.fn(async () => ({ allowed: true })),
     addListener: vi.fn(async (name, fn) => { listeners[name] = fn; return { remove: () => { delete listeners[name] } } }),
   }
 }
@@ -65,7 +66,32 @@ describe('direct APK updates', () => {
     await flush()
     expect(toast.shown).toBe(0)
   })
-  it('sends the user to the permission once, then offers the notice again', async () => {
+  it('goes on by itself once back from the permission page, with no message over the notice', async () => {
+    let answer = { status: 'permission' }
+    const plugin = fakePlugin({ install: async () => answer })
+    const toast = fakeToast()
+    let visible
+    const u = await initAppUpdate({ plugin, toast: toast.make, onVisible: (fn) => { visible = fn } })
+    await flush()
+    await u.installNow()
+    expect(document.querySelector('.snack:not(.out)')).toBeNull()
+    expect(toast.shown).toBe(2) // announced, then back after the settings opened
+    answer = { status: 'installing' }
+    await visible()
+    expect(plugin.install).toHaveBeenCalledTimes(2)
+    expect(document.querySelector('.snack:not(.out) .msg').textContent).toMatch(/Installo|Installing/)
+  })
+  it('leaves the notice when the user comes back without allowing installs', async () => {
+    const plugin = fakePlugin({ install: async () => ({ status: 'permission' }) })
+    plugin.canInstall = vi.fn(async () => ({ allowed: false }))
+    let visible
+    const u = await initAppUpdate({ plugin, toast: fakeToast().make, onVisible: (fn) => { visible = fn } })
+    await flush()
+    await u.installNow()
+    await visible()
+    expect(plugin.install).toHaveBeenCalledTimes(1)
+  })
+  it('in the update screen, says what to allow in the screen itself', async () => {
     const plugin = fakePlugin({ install: async () => ({ status: 'permission' }) })
     const toast = fakeToast()
     const u = await initAppUpdate({ plugin, toast: toast.make, onVisible: () => {} })
@@ -73,7 +99,7 @@ describe('direct APK updates', () => {
     const said = []
     await u.installNow((text) => said.push(text))
     expect(said.at(-1)).toMatch(/Consenti|Allow/)
-    expect(toast.shown).toBe(2)
+    expect(toast.shown).toBe(1) // the screen covers the app: no notice under it
   })
   it('reports a failed download and an installer refusal', async () => {
     const plugin = fakePlugin({ install: async () => { throw new Error('SHA-256 mismatch') } })

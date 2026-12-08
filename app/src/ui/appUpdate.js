@@ -39,6 +39,8 @@ export async function initAppUpdate({ plugin, toast, now = Date.now, onVisible =
   let latest = null
   let lastCheck = 0
   let busy = false
+  // Sent to the settings to allow installs: back in the app, the install goes on by itself.
+  let waitingPermission = null
   let announce = () => {}
   const notice = toast(({ onNeedRefresh }) => {
     announce = onNeedRefresh
@@ -79,9 +81,10 @@ export async function initAppUpdate({ plugin, toast, now = Date.now, onVisible =
     try {
       const { status } = await plugin.install({ url: latest.url, sha256: latest.sha256 })
       if (status === 'permission') {
-        if (!say) hideSnack()
-        ;(say ?? ((text) => showSnack(text, { ms: 12000 })))(t('appUpdate.permission'))
-        notice.show() // back from the settings, the user taps Update again
+        // The system page says what to turn on. The notice stays, for a user who comes back without it.
+        waitingPermission = { say }
+        if (say) say(t('appUpdate.permission'))
+        else { hideSnack(); notice.show() }
       } else show(t('appUpdate.installing'))
     } catch {
       if (!say) hideSnack()
@@ -97,7 +100,16 @@ export async function initAppUpdate({ plugin, toast, now = Date.now, onVisible =
   plugin.addListener('failed', () => {
     if (!busy) { hideSnack(); showSnack(t('appUpdate.failed')); notice.show() }
   })
-  onVisible(() => { if (now() - lastCheck >= CHECK_EVERY_MS) check() })
+  onVisible(async () => {
+    if (waitingPermission) {
+      const { say } = waitingPermission
+      waitingPermission = null
+      try {
+        if ((await plugin.canInstall()).allowed) return installNow(say)
+      } catch { /* the notice is still there */ }
+    }
+    if (now() - lastCheck >= CHECK_EVERY_MS) check()
+  })
   check()
   return { check, installNow }
 }

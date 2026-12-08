@@ -64,6 +64,14 @@ public class UpdatePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Whether A/R may install apps (the user turns it on once, in the settings install() opens). */
+    @PluginMethod
+    public void canInstall(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("allowed", getContext().getPackageManager().canRequestPackageInstalls());
+        call.resolve(r);
+    }
+
     /** The release manifest as text (fetched here: GitHub's download redirects carry no CORS headers). */
     @PluginMethod
     public void check(PluginCall call) {
