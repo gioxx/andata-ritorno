@@ -7,14 +7,21 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The store version is the web app's (app/package.json); the build number comes from CI
+// (AR_VERSION_CODE = the release workflow's run number), so every upload to Play is higher.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def appVersionCode = (System.getenv('AR_VERSION_CODE') ?: '1') as int
+// Release signing: the upload key from the repo secrets, decoded by the workflow; absent locally.
+def uploadKey = System.getenv('ANDROID_UPLOAD_KEY_FILE')
+
 android {
     namespace = "org.gxware.ar"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "org.gxware.ar"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -33,12 +40,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadKey) {
+            release {
+                storeFile file(uploadKey)
+                storeType 'pkcs12'
+                storePassword System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
+            if (uploadKey) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

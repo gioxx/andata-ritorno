@@ -1,0 +1,51 @@
+# Signed Android App Bundle (AAB) for Google Play, built by hand from the Actions tab.
+# The upload key comes from the repo secrets (ANDROID_UPLOAD_KEY = base64 of the PKCS12 keystore,
+# ANDROID_UPLOAD_KEY_PASSWORD); Google re-signs the app with its own key (Play App Signing).
+# The build number is this workflow's run number: each upload to Play is higher than the last.
+name: android-release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the Capacitor 9 CLI needs Node 24+
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+        working-directory: app
+      - run: npm run build && npx cap sync android
+        working-directory: app
+      - name: Upload key
+        env:
+          ANDROID_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEY }}
+        run: printf '%s' "$ANDROID_UPLOAD_KEY" | base64 -d > "$RUNNER_TEMP/upload.p12"
+      - run: ./gradlew bundleRelease
+        working-directory: app/android
+        env:
+          ANDROID_UPLOAD_KEY_FILE: ${{ runner.temp }}/upload.p12
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          AR_VERSION_CODE: ${{ github.run_number }}
+      - name: Check the signature
+        run: |
+          unzip -p app/android/app/build/outputs/bundle/release/app-release.aab META-INF/UPLOAD.RSA > /dev/null 2>&1 \
+            || unzip -l app/android/app/build/outputs/bundle/release/app-release.aab | grep -E 'META-INF/.*\.(RSA|EC|DSA)'
+      - run: rm -f "$RUNNER_TEMP/upload.p12"
+        if: always()
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-release-aab
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
