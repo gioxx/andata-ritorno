@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { backAction, cancelDialog, isDarkPage } from '../src/native.js'
+import { backAction, cancelDialog, isDarkPage, linkOnce } from '../src/native.js'
 import { paymentsOn } from '../src/platform.js'
 import { setLang } from '../src/i18n.js'
 
@@ -20,6 +20,17 @@ describe('Android back button', () => {
     document.body.innerHTML = ''
     expect(backAction(document, true)).toEqual({ kind: 'history' })
     expect(backAction(document, false)).toEqual({ kind: 'exit' })
+  })
+
+  it('closes the modal opened last, whatever the page order (source picker over the edit dialog)', () => {
+    document.body.innerHTML = '<dialog id="source" open></dialog><dialog id="editItem" open></dialog>'
+    const source = document.getElementById('source')
+    expect(backAction(document, true, source).dialog.id).toBe('source')
+  })
+
+  it('leaves the viewer on top to history', () => {
+    document.body.innerHTML = '<dialog id="menu" open></dialog><div id="viewer"></div>'
+    expect(backAction(document, true, document.getElementById('viewer'))).toEqual({ kind: 'history' })
   })
 
   it('closes a dialog like Esc: a cancel handler can keep it open', () => {
@@ -69,5 +80,15 @@ describe('native app texts and payments', () => {
     expect(menuHtml(false)).toContain('data-menu="wipe"')
     expect(menuHtml(true)).not.toContain('data-menu="uninstall"')
     expect(menuHtml(true)).not.toContain('data-menu="wipe"')
+  })
+})
+
+describe('app links', () => {
+  it('counts a link reported twice at launch once, and opens it again when tapped later', () => {
+    const fresh = linkOnce(3000)
+    expect(fresh('https://app.ar.gxware.org/join#x', 0)).toBe(true)
+    expect(fresh('https://app.ar.gxware.org/join#x', 500)).toBe(false)
+    expect(fresh('https://app.ar.gxware.org/join#x', 60000)).toBe(true)
+    expect(fresh('https://app.ar.gxware.org/licence#y', 60100)).toBe(true)
   })
 })

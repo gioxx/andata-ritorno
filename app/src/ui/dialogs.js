@@ -42,6 +42,8 @@ function focusFallback() {
 }
 /** Modals (and the viewer) that are open, or closed with their `close` event still pending. */
 const stack = []
+/** The modal opened last and still open (a dialog or the viewer), or null: what Back should close. */
+export const topModal = () => [...stack].reverse().find((m) => !m.done && m.isOpen())?.el ?? null
 let titleSeq = 0
 
 /** Name a dialog after its heading unless it already has a name. */

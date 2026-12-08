@@ -5,16 +5,23 @@ import { SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
+import { topModal } from './ui/dialogs.js'
 
 /**
- * What the Android back button does first: close the dialog on top (as Esc would), go back in
- * the app's history (the photo viewer pushes a state), or leave the app.
+ * What the Android back button does first: close the modal on top (as Esc would), go back in the
+ * app's history (the photo viewer pushes a state), or leave the app. "On top" is the modal opened
+ * last: document order says nothing (the source picker sits before the edit dialog in the page).
  * @param {Document} doc @param {boolean} canGoBack
+ * @param {Element|null} [top] the topmost modal (dialogs.js keeps the stack); a dialog opened
+ *   without openModal is still found in the page
  * @returns {{kind: 'dialog', dialog: HTMLDialogElement} | {kind: 'history'} | {kind: 'exit'}}
  */
-export function backAction(doc, canGoBack) {
-  const open = [...doc.querySelectorAll('dialog[open]')]
-  if (open.length) return { kind: 'dialog', dialog: open[open.length - 1] } // the last one opened is on top
+export function backAction(doc, canGoBack, top = null) {
+  if (top instanceof HTMLDialogElement && top.open) return { kind: 'dialog', dialog: top }
+  if (!top) {
+    const open = [...doc.querySelectorAll('dialog[open]')]
+    if (open.length) return { kind: 'dialog', dialog: open[open.length - 1] }
+  }
   return canGoBack ? { kind: 'history' } : { kind: 'exit' }
 }
 
@@ -71,7 +78,7 @@ export function haptic(kind = 'light') {
 
 export function initNative() {
   App.addListener('backButton', ({ canGoBack }) => {
-    const a = backAction(document, canGoBack)
+    const a = backAction(document, canGoBack, topModal())
     if (a.kind === 'dialog') cancelDialog(a.dialog)
     else if (a.kind === 'history') history.back()
     else App.minimizeApp() // like the home button: the app keeps its state for next time
@@ -83,14 +90,32 @@ export function initNative() {
 }
 
 /**
+ * The same link delivered twice within `ms` (some systems report the launch link both through
+ * getLaunchUrl and appUrlOpen) counts once; tapped again later, it opens its screen again.
+ * @returns {(url: string, now?: number) => boolean} true: handle this one
+ */
+export function linkOnce(ms = 3000) {
+  let last = ''
+  let at = -Infinity
+  return (url, now = Date.now()) => {
+    if (url === last && now - at < ms) return false
+    last = url
+    at = now
+    return true
+  }
+}
+
+/**
  * An invite or licence link opened the app (App Links / Universal Links): `handle(url)` gets it,
  * for the link that started the app and for each one while it runs.
  * @param {(url: string) => void} handle
  */
 export async function onAppLink(handle) {
-  App.addListener('appUrlOpen', ({ url }) => { if (url) handle(url) })
+  const fresh = linkOnce()
+  const take = (url) => { if (url && fresh(url)) handle(url) }
+  App.addListener('appUrlOpen', ({ url }) => take(url))
   try {
     const launch = await App.getLaunchUrl()
-    if (launch?.url) handle(launch.url)
+    take(launch?.url)
   } catch { /* no launch link */ }
 }
