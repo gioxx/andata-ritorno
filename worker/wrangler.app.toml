@@ -42,7 +42,7 @@ R2_BUCKET_NAME = "andata-ritorno-photos"
 # Store apps older than these ask to update (unset = no minimum); where they update from.
 # MIN_VERSION_ANDROID = "3.6.0"
 # MIN_VERSION_IOS = "3.6.0"
-STORE_URL_ANDROID = "https://play.google.com/store/apps/details?id=org.gxware.ar"
+# STORE_URL_ANDROID: none, the Android APK updates itself from GitHub Releases
 # STORE_URL_IOS = "https://apps.apple.com/app/id0000000000" (known once the app is on App Store Connect)
 
 [[d1_databases]]

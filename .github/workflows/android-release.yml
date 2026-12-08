@@ -1,7 +1,6 @@
-# Android releases, both channels from one build number (this workflow's run number):
-# - direct: the APK published on GitHub Releases, signed with the upload key as is. The app reads
-#   releases/latest/download/android.json and installs newer builds itself (app/src/ui/appUpdate.js).
-# - play: the App Bundle (AAB) for Google Play, kept as a run artifact; Google re-signs it.
+# Android releases: the APK published on GitHub Releases, signed with the upload key as is, its build
+# number this workflow's run number. The app reads releases/latest/download/android.json and installs
+# newer builds itself (app/src/ui/appUpdate.js). The app is not on Google Play.
 # Push a tag android-v<version> (the version in app/package.json; android-v<version>-2 and so on for
 # another build of the same version) to publish a release; any other
 # android-* tag, or a manual run, only builds and keeps the files as artifacts.
@@ -56,7 +55,7 @@ jobs:
         env:
           ANDROID_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEY }}
         run: printf '%s' "$ANDROID_UPLOAD_KEY" | base64 -d > "$RUNNER_TEMP/upload.p12"
-      - run: ./gradlew assembleDirectRelease bundlePlayRelease
+      - run: ./gradlew assembleDirectRelease
         working-directory: app/android
         env:
           ANDROID_UPLOAD_KEY_FILE: ${{ runner.temp }}/upload.p12
@@ -81,7 +80,6 @@ jobs:
         run: |
           mkdir -p dist
           cp app/android/app/build/outputs/apk/direct/release/app-direct-release.apk dist/AR.apk
-          cp app/android/app/build/outputs/bundle/playRelease/app-play-release.aab dist/AR-play.aab
           sha=$(sha256sum dist/AR.apk | cut -d' ' -f1)
           url="https://github.com/$REPO/releases/download/$TAG/AR.apk" # a manual run builds no release: the URL is unused
           printf '{"versionCode":%s,"version":"%s","url":"%s","sha256":"%s"}\n' "$CODE" "$VERSION" "$url" "$sha" > dist/android.json

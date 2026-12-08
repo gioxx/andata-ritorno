@@ -8,12 +8,12 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 // The store version is the web app's (app/package.json); the build number comes from CI
-// (AR_VERSION_CODE = the release workflow's run number), so every upload to Play is higher.
+// (AR_VERSION_CODE = the release workflow's run number), so every release is higher than the last.
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def appVersionCode = (System.getenv('AR_VERSION_CODE') ?: '1') as int
 // Release signing: the upload key from the repo secrets, decoded by the workflow; absent locally.
-// It signs the Play upload (Google re-signs it) and the direct APK as is: never change it, or
-// installed copies can no longer take an update.
+// It signs the APK published on GitHub Releases (registered for Android developer verification
+// under the Play Console account): never change it, or installed copies can no longer take an update.
 def uploadKey = System.getenv('ANDROID_UPLOAD_KEY_FILE')
 
 android {
@@ -31,13 +31,12 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Two channels from the same code. direct: the APK published on GitHub Releases, which
-    // installs its own updates (UpdatePlugin, src/direct). play: the Google Play bundle, without
-    // the updater or its permission (Play forbids both).
+    // One channel, direct: the APK published on GitHub Releases, which installs its own updates
+    // (UpdatePlugin, src/direct). The app is not on Google Play; the flavour stays so that a store
+    // build without the updater (Channel.plugins() empty) can come back without moving code.
     flavorDimensions = ['channel']
     productFlavors {
         direct { dimension 'channel' }
-        play { dimension 'channel' }
     }
     buildFeatures {
         buildConfig = true // BuildConfig.VERSION_CODE and DEBUG, read by the updater

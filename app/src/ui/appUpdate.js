@@ -1,4 +1,4 @@
-// The Android APK published on GitHub Releases (not the Play build) updates itself: it reads the
+// The Android APK published on GitHub Releases updates itself: it reads the
 // manifest of the latest release, announces a newer build with the same notice as the web app,
 // and installs it through the system installer (native plugin ArUpdate, src/direct on Android).
 import { t } from '../i18n.js'
