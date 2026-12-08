@@ -39,6 +39,11 @@ CF_ACCOUNT_ID = "d332b3385566decf1a29b4b9177a730a"
 D1_DATABASE_ID = "16d422ac-e415-4c87-98de-c815c439cbb6"
 WORKER_NAME = "andata-ritorno-app"
 R2_BUCKET_NAME = "andata-ritorno-photos"
+# Store apps older than these ask to update (unset = no minimum); where they update from.
+# MIN_VERSION_ANDROID = "3.6.0"
+# MIN_VERSION_IOS = "3.6.0"
+STORE_URL_ANDROID = "https://play.google.com/store/apps/details?id=org.gxware.ar"
+# STORE_URL_IOS = "https://apps.apple.com/app/id0000000000" (known once the app is on App Store Connect)
 
 [[d1_databases]]
 binding = "DB"

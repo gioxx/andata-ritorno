@@ -182,6 +182,7 @@ async function stats(req, env) {
       items: split('items'),
       moves: split('moves'),
       versions: split('version').sort((x, y) => y.n - x.n),
+      platforms: split('platform').sort((x, y) => y.n - x.n),
     },
   });
 }
