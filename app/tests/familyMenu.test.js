@@ -107,7 +107,8 @@ describe('familyMenuHtml', () => {
 
   it('speaks English too', () => {
     setLang('en')
-    expect(familyMenuHtml({ family: null, payments: true })).toContain('€4.99')
+    // A date inside the CALZINO offer: the €4.99 first year ended on 2026-12-07.
+    expect(familyMenuHtml({ family: null, payments: true, now: new Date('2026-12-01T12:00:00+01:00') })).toContain('€4.99')
   })
 })
 
