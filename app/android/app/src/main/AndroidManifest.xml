@@ -22,6 +22,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Invite and licence links open the app (App Links, verified by
+                 https://app.ar.gxware.org/.well-known/assetlinks.json); without the app they open the web app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app.ar.gxware.org" android:path="/join" />
+                <data android:scheme="https" android:host="app.ar.gxware.org" android:path="/licence" />
+            </intent-filter>
+
         </activity>
 
         <provider

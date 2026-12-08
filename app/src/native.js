@@ -81,3 +81,16 @@ export function initNative() {
   new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', syncBars)
 }
+
+/**
+ * An invite or licence link opened the app (App Links / Universal Links): `handle(url)` gets it,
+ * for the link that started the app and for each one while it runs.
+ * @param {(url: string) => void} handle
+ */
+export async function onAppLink(handle) {
+  App.addListener('appUrlOpen', ({ url }) => { if (url) handle(url) })
+  try {
+    const launch = await App.getLaunchUrl()
+    if (launch?.url) handle(launch.url)
+  } catch { /* no launch link */ }
+}

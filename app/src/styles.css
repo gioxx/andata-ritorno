@@ -446,3 +446,10 @@ html.native button:focus-visible { box-shadow: none; }
 .stats-strip { transition: transform .3s cubic-bezier(.2,.9,.3,1), opacity .2s, bottom .25s cubic-bezier(.2,.9,.3,1); }
 body:has(> .snack:not(.out)) .stats-strip { bottom: calc(40px + 2rem + 64px + max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))); }
 html.native .item .pick:focus-visible { box-shadow: none; }
+
+/* Place icon before "A scuola da ieri" (viewer, edit dialog). */
+.since-ic { display: inline-flex; vertical-align: -3px; margin-right: 6px; }
+.since-ic svg { width: 16px; height: 16px; }
+.since-ic.school { color: var(--school-ic); }
+.since-ic.home { color: var(--home-ic); }
+#viewer .since-ic { color: inherit; }

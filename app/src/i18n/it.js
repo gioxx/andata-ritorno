@@ -145,8 +145,8 @@ export default {
     other: 'Eliminare la categoria "{name}"? I suoi {n} capi restano, senza categoria.',
   },
 
-  'since.school': '🏫 A scuola {when}',
-  'since.home': '🏠 A casa {when}',
+  'since.school': 'A scuola {when}',
+  'since.home': 'A casa {when}',
   'since.today': 'da oggi',
   'since.yesterday': 'da ieri',
   'since.days': 'da {n} giorni',

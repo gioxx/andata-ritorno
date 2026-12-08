@@ -8,7 +8,7 @@ import { closeIcon, rotateIcon, chevronLeftIcon, chevronRightIcon } from './icon
 import { viewerAction, idleRotation } from './rotation.js'
 import { pinch, pinchLive, swipeIntent, stepIndex, containSize, refit, rubber, rubberPan, flingStep, releaseVelocity, dismissProgress, DOUBLE_TAP_SCALE, STOP_V } from './gesture.js'
 import { t as tr, onLangChange } from '../i18n.js'
-import { sinceText } from './since.js'  // `t` is the pan/zoom state here
+import { sinceHtml } from './since.js'  // `t` is the pan/zoom state here
 
 const DOUBLE_TAP_MS = 300
 const TAP_SLOP = 10
@@ -103,7 +103,7 @@ function ensureDom() {
     el.querySelector('[data-v="save"]').textContent = tr('common.save')
     if (isOpen) dom.hint.textContent = hintText()
     const cur = isOpen && store.items.find((x) => x.id === ids[index])
-    if (cur) dom.since.textContent = sinceText(cur)
+    if (cur) dom.since.innerHTML = sinceHtml(cur)
   })
   return dom
 }
@@ -249,7 +249,7 @@ async function show(i) {
   const my = ++token
   const it = store.items.find((x) => x.id === ids[i])
   d.label.textContent = it?.label || ''
-  d.since.textContent = it ? sinceText(it) : ''
+  d.since.innerHTML = it ? sinceHtml(it) : ''
   d.el.setAttribute('aria-label', it?.label || tr('viewer.title'))
   d.pos.textContent = tr('viewer.position', { label: it?.label || tr('common.unnamed'), n: i + 1, total: ids.length })
   refreshNav()

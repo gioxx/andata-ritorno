@@ -3,11 +3,11 @@
 import { store, rotateAndEdit, prepareReplacement, subscribe } from '../store.js'
 import { categoryName } from '../categories.js'
 import { errorMessage } from './model.js'
-import { cameraIcon, imageIcon, rotateIcon } from './icons.js'
+import { cameraIcon, imageIcon, rotateIcon, schoolIcon, homeIcon } from './icons.js'
 import { getPhoto } from '../db.js'
 import { normTurns } from '../rotate.js'
 import { esc } from './esc.js'
-import { sinceText } from './since.js'
+import { sinceHtml } from './since.js'
 import { t, onLangChange } from '../i18n.js'
 import { resolve, lastActivator, locator, keepFocus } from './focus.js'
 import { showAlert } from './ask.js'
@@ -168,8 +168,8 @@ function ensureDom() {
       <input type="text" id="newLabel" maxlength="200" placeholder="${t('dialogs.labelPlaceholder')}" autocomplete="off">
       <div class="catpick" id="newCat" role="group" aria-label="${t('dialogs.category')}"></div>
       <div class="row">
-        <button value="school" class="primary">🏫 ${t('loc.school')}</button>
-        <button value="home">🏠 ${t('loc.home')}</button>
+        <button value="school" class="primary">${schoolIcon}${t('loc.school')}</button>
+        <button value="home">${homeIcon}${t('loc.home')}</button>
       </div>
       <button value="" class="cancel">${t('common.cancel')}</button>
     </form></dialog>
@@ -286,7 +286,7 @@ export function openEditItem(id) {
   if (!it) return
   const d = ensureDom()
   d.editLabel.value = it.label || ''
-  d.editSince.textContent = sinceText(it)
+  d.editSince.innerHTML = sinceHtml(it)
   d.editTab.replaceChildren(...store.tabs.map((t) => Object.assign(new Option(t.name, t.id), { selected: t.id === it.tabId })))
   // The picked photo and the rotation are only held here; Salva commits them with the fields, Annulla drops them.
   let pending = null

@@ -165,5 +165,18 @@ async function startApp() {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping() });
     if (route.page === 'join') familyHooks.onJoinInvite(route.invite).catch(reportError);
     if (route.page === 'licence') familyHooks.onLicence(route.linkToken).catch(reportError);
+    // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
+    // Links) and goes to the same screen as on the web. Some systems report the launch link twice.
+    if (isNative()) {
+      let last = '';
+      import('./native.js').then((m) => m.onAppLink((url) => {
+        if (url === last) return;
+        last = url;
+        let r;
+        try { const u = new URL(url); r = routeOf(u.pathname, u.hash, u.search) } catch { return }
+        if (r.page === 'join') familyHooks.onJoinInvite(r.invite).catch(reportError);
+        if (r.page === 'licence') familyHooks.onLicence(r.linkToken).catch(reportError);
+      })).catch(reportError);
+    }
   }
 }

@@ -83,7 +83,7 @@ describe('dialogs', () => {
     expect(dlg.contains(document.activeElement)).toBe(true)
     expect(document.activeElement.tagName).toBe('H3') // not the label field: no keyboard until it is tapped
     expect(dlg.getAttribute('aria-labelledby')).toBeTruthy()
-    expect(document.getElementById('editSince').textContent).toMatch(/^🏫 A scuola dal 12 gennaio/)
+    expect(document.getElementById('editSince').textContent).toMatch(/^A scuola dal 12 gennaio/)
     key(dlg, 'Escape')
     expect(dlg.open).toBe(false)
     await tick()
@@ -180,7 +180,7 @@ describe('viewer', () => {
     next.click()
     expect(label()).toBe('Maglia b')
     expect(v.querySelector('[data-live="pos"]').textContent).toBe('Maglia b, 2 di 3')
-    expect(v.querySelector('.vsince').textContent).toMatch(/^(🏫 A scuola|🏠 A casa) (da|dal|dall')/)
+    expect(v.querySelector('.vsince').textContent).toMatch(/^(A scuola|A casa) (da|dal|dall')/)
     key(document, 'ArrowRight')
     expect(label()).toBe('Maglia c')
     expect(next.disabled).toBe(true)
