@@ -257,3 +257,14 @@ describe('initPullToRefresh', () => {
     })
   })
 })
+
+describe('pull indicator', () => {
+  it('follows the finger less and less, never past 80 px', async () => {
+    const { pullOffset } = await import('../src/ui/syncLine.js')
+    expect(pullOffset(0)).toBe(0)
+    expect(pullOffset(-20)).toBe(0)
+    expect(pullOffset(70)).toBeGreaterThan(25)
+    expect(pullOffset(140) - pullOffset(70)).toBeLessThan(pullOffset(70))
+    expect(pullOffset(10000)).toBeLessThanOrEqual(80)
+  })
+})

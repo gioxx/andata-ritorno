@@ -190,18 +190,52 @@ function restoreSelection(ids) {
   notify()
 }
 
+/**
+ * Move the selection to `location`. Resolves to where the items that changed place were before,
+ * for `moveBack` (an undo); items already there are not listed.
+ * @returns {Promise<{id:string, location:'school'|'home'}[]>}
+ */
 export function move(location) {
   const ids = takeSelection()
-  if (!ids.length) return Promise.resolve()
+  if (!ids.length) return Promise.resolve([])
   return queue(async () => {
     try {
       const now = new Date().toISOString()
       await moveItems(store.db, ids, location, now)
       const set = new Set(ids)
-      for (const it of store.items) if (set.has(it.id)) { it.location = location; it.movedAt = now }
+      const before = []
+      for (const it of store.items) {
+        if (!set.has(it.id)) continue
+        if (it.location !== location) before.push({ id: it.id, location: it.location })
+        it.location = location
+        it.movedAt = now
+      }
       await bump(ids.length)
       notify()
+      return before
     } catch (e) { restoreSelection(ids); throw e }
+  })
+}
+
+/**
+ * Undo a move: put each item back where `move` found it. Items deleted meanwhile are skipped.
+ * It is a new move (a new movedAt), so other devices take it like any other.
+ * @param {{id:string, location:'school'|'home'}[]} before
+ */
+export function moveBack(before) {
+  return queue(async () => {
+    const alive = new Map(store.items.map((i) => [i.id, i]))
+    const back = before.filter((b) => alive.has(b.id))
+    if (!back.length) return
+    const now = new Date().toISOString()
+    for (const location of ['school', 'home']) {
+      const ids = back.filter((b) => b.location === location).map((b) => b.id)
+      if (!ids.length) continue
+      await moveItems(store.db, ids, location, now)
+      for (const id of ids) { const it = alive.get(id); it.location = location; it.movedAt = now }
+    }
+    await bump(back.length)
+    notify()
   })
 }
 

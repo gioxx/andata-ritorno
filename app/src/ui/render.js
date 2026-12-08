@@ -1,7 +1,7 @@
 // Main screen. Whole-screen innerHTML re-render on every store change (small data set),
 // one delegated click handler, photos filled in afterwards from cached object URLs.
 import { getPhoto } from '../db.js'
-import { store, knownCategoryIds, setShowTags, setCurrentTab, selectToggle, selectSection, clearSelection, move, deleteSelected, categorizeSelected, toggleFilter, clearFilter } from '../store.js'
+import { store, knownCategoryIds, setShowTags, setCurrentTab, selectToggle, selectSection, clearSelection, move, moveBack, deleteSelected, categorizeSelected, toggleFilter, clearFilter } from '../store.js'
 import { visibleItems, usableFilters, effectiveCategory, UNCATEGORISED } from './filter.js'
 import { categoryName } from '../categories.js'
 import { menuIcon, trashIcon, checkIcon, pencilIcon, zoomInIcon, cameraIcon, pasteIcon, tagIcon, filterIcon, chipCloseIcon } from './icons.js'
@@ -10,6 +10,7 @@ import { reportError, askCategory } from './dialogs.js'
 import { t } from '../i18n.js'
 import { askConfirm } from './ask.js'
 import { tick } from './haptics.js'
+import { showSnack } from './snackbar.js'
 import { esc } from './esc.js'
 import { keepFocus, noteActivator } from './focus.js'
 import { renderSyncLine, paintSyncLine } from './syncLine.js'
@@ -141,11 +142,12 @@ function wire(root) {
   if (wired.has(root)) return
   wired.add(root)
   wireLongPress(root)
+  wireTabSwipe(root)
   root.addEventListener('click', (e) => {
     const el = e.target.closest('[data-tab],[data-tag],[data-tagclear],[data-view],[data-id],[data-section],[data-act]')
     if (!el) return
     noteActivator(el)
-    if (el.dataset.tab) return setCurrentTab(el.dataset.tab)
+    if (el.dataset.tab) return switchTab(root, el.dataset.tab)
     if (el.dataset.tag !== undefined) return toggleFilter(el.dataset.tag) // '' = uncategorised
     if (el.dataset.tagclear) return clearFilter()
     if (el.dataset.view) return act(() => hooks.onOpenViewer(selectedIds(root), el.dataset.view))
@@ -162,10 +164,64 @@ function wire(root) {
       case 'clear': return clearSelection()
       case 'categorize': return act(categorize)
       case 'toggleTags': return setShowTags(!store.showTags)
-      case 'toSchool': tick('medium'); return act(() => move('school'))
-      case 'toHome': tick('medium'); return act(() => move('home'))
+      case 'toSchool': tick('medium'); return act(() => moveWithUndo('school'))
+      case 'toHome': tick('medium'); return act(() => moveWithUndo('home'))
       case 'del': return act(async () => { if (await askConfirm(t('render.confirmDelete'), { ok: t('common.delete'), danger: true })) { tick('medium'); await deleteSelected() } })
     }
+  })
+}
+
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** Go to tab `id`; the new list slides in from the side of the tab it comes from. */
+export function switchTab(root, id) {
+  const from = store.tabs.findIndex((tb) => tb.id === store.currentTabId)
+  const to = store.tabs.findIndex((tb) => tb.id === id)
+  if (to < 0 || to === from) return
+  setCurrentTab(id)
+  root.querySelector('.chip.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  const main = root.querySelector('main')
+  if (!main?.animate || reducedMotion()) return
+  const dx = to > from ? 32 : -32
+  main.animate([{ transform: `translateX(${dx}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1)' })
+}
+
+const SWIPE_PX = 70 // a quick sideways swipe on the list moves to the next or previous tab
+const SWIPE_MS = 450
+
+/** Horizontal swipe on the list: next/previous tab. Not while selecting (a swipe would lose it). */
+function wireTabSwipe(root) {
+  let start = null
+  root.addEventListener('touchstart', (e) => {
+    start = null
+    if (e.touches.length !== 1 || store.selected.size > 0 || !e.target.closest?.('main')) return
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+  }, { passive: true })
+  root.addEventListener('touchend', (e) => {
+    if (!start) return
+    const p = e.changedTouches?.[0]
+    const s0 = start
+    start = null
+    if (!p) return
+    const dx = p.clientX - s0.x
+    const dy = p.clientY - s0.y
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - s0.t > SWIPE_MS) return
+    const at = store.tabs.findIndex((tb) => tb.id === store.currentTabId)
+    const next = store.tabs[at + (dx < 0 ? 1 : -1)]
+    if (!next) return
+    tick('light')
+    switchTab(root, next.id)
+  }, { passive: true })
+  root.addEventListener('touchcancel', () => { start = null }, { passive: true })
+}
+
+/** Move the selection, then offer to put it back for a few seconds. */
+async function moveWithUndo(location) {
+  const before = await move(location)
+  if (!before.length) return
+  showSnack(t(location === 'school' ? 'snack.toSchool' : 'snack.toHome', { n: before.length }), {
+    action: t('snack.undo'),
+    onAction: () => act(() => moveBack(before)),
   })
 }
 

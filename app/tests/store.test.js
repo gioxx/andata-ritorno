@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { openDb, putTab, addItems, getMeta, loadAll, getPhoto, setSyncTracking } from '../src/db.js'
-import { store, load, selectToggle, selectSection, clearSelection, move, deleteSelected, runExclusive, addPhotos, subscribe, addTab, renameTab, reorderTabs, removeTab, editItem, rotateAndEdit, prepareReplacement, addCategory, removeCategory, renameCategory, addDefaultCategories, toggleFilter, clearFilter, setCurrentTab, categorizeSelected, setShowTags, reloadFromDb } from '../src/store.js'
+import { store, load, selectToggle, selectSection, clearSelection, move, moveBack, deleteSelected, runExclusive, addPhotos, subscribe, addTab, renameTab, reorderTabs, removeTab, editItem, rotateAndEdit, prepareReplacement, addCategory, removeCategory, renameCategory, addDefaultCategories, toggleFilter, clearFilter, setCurrentTab, categorizeSelected, setShowTags, reloadFromDb } from '../src/store.js'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const tab = (id, order) => ({ id, name: id, order, createdAt: T0, updatedAt: T0 })
@@ -49,6 +49,31 @@ describe('store', () => {
     expect(store.unsaved).toBe(2)
     expect(await getMeta(db, 'unsavedCount')).toBe(2)
     expect((await loadAll(db)).items.find((i) => i.id === 'a2').location).toBe('home')
+  })
+
+  it('move resolves to where the moved items were; moveBack puts them there again', async () => {
+    selectToggle('a1') // school
+    selectToggle('a3') // already home: not listed
+    const before = await move('home')
+    expect(before).toEqual([{ id: 'a1', location: 'school' }])
+    await moveBack(before)
+    expect(store.items.find((i) => i.id === 'a1').location).toBe('school')
+    expect(store.items.find((i) => i.id === 'a3').location).toBe('home')
+    expect((await loadAll(db)).items.find((i) => i.id === 'a1').location).toBe('school')
+  })
+
+  it('moveBack restores mixed places and skips items deleted meanwhile', async () => {
+    selectToggle('a1'); selectToggle('a3')
+    const before = await move('school') // a1 was already at school
+    expect(before).toEqual([{ id: 'a3', location: 'home' }])
+    selectToggle('a2'); selectToggle('a3')
+    const before2 = await move('home')
+    expect(before2).toEqual([{ id: 'a2', location: 'school' }, { id: 'a3', location: 'school' }])
+    selectToggle('a2')
+    await deleteSelected()
+    await moveBack(before2)
+    expect(store.items.find((i) => i.id === 'a3').location).toBe('school')
+    expect(store.items.some((i) => i.id === 'a2')).toBe(false)
   })
 
   it('deleteSelected removes from db and memory and counts changes', async () => {
