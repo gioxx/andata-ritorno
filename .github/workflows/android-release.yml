@@ -99,7 +99,7 @@ jobs:
         with:
           name: ar-android-release
           path: dist
-      - name: GitHub release (marked latest: the installed apps update from it)
+      - name: GitHub release, marked latest (the installed apps update from it)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
