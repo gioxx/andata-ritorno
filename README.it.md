@@ -4,10 +4,10 @@
 
 <p align="center"><em><a href="README.md">Read in English</a></em> · <a href="https://ar.gxware.org">ar.gxware.org</a> · <a href="https://app.ar.gxware.org">app.ar.gxware.org</a></p>
 
-Una piccola web app installabile per tenere traccia dei vestiti dei bambini tra **casa** e **scuola** (nido, materna…).
+Una piccola app (web, Android e iPhone) per tenere traccia dei vestiti dei bambini tra **casa** e **scuola** (nido, materna…).
 Fotografi ogni capo una volta; da lì in poi ogni capo è *a scuola* o *a casa* e si sposta con un tocco. Basta foto copiate nelle note per ricordare cosa è dove.
 
-**Usala:** <https://app.ar.gxware.org> (presentazione e guida: <https://ar.gxware.org>). Aprila sul telefono e aggiungila alla schermata Home. L'interfaccia è in italiano e in inglese (scelta automatica, con un selettore nel menu).
+**Usala:** con l'[app Android](https://ar.gxware.org/android/) (APK dalle release di GitHub, si aggiorna da sola), l'[app per iPhone](https://ar.gxware.org/ios/) (App Store, in arrivo) o la web app su <https://app.ar.gxware.org>, aggiunta alla schermata Home. Presentazione e guida: <https://ar.gxware.org>. L'interfaccia è in italiano e in inglese (scelta automatica, con un selettore nel menu).
 
 ## Funzioni
 
@@ -21,19 +21,23 @@ Fotografi ogni capo una volta; da lì in poi ogni capo è *a scuola* o *a casa* 
 - **Accessibile**: navigazione da tastiera, etichette per lettori di schermo e buon contrasto.
 - **Supporto iPhone** e barra di navigazione leggibile su Android.
 - **Backup e ripristino** in un unico file `.zip` (foto comprese, con controlli di integrità). Ogni backup viene riletto e verificato prima di essere salvato. L'importazione unisce capo per capo, quindi ripristinare due volte lo stesso backup non crea doppioni.
-- **Funziona offline** e si installa come un'app (PWA).
+- **Funziona offline**: app native per Android e iPhone, oppure web app installata dal browser (PWA).
 - Tema chiaro, scuro o automatico.
-- **Menu App**: pulsante *Installa app* (prompt nativo dove il browser lo offre, istruzioni altrimenti), istruzioni *Come disinstallare* ed *Elimina tutti i dati* (in due passaggi, con backup facoltativo prima e conferma scritta).
+- **Menu App**: nella web app, pulsante *Installa app* (prompt nativo dove il browser lo offre, istruzioni altrimenti), istruzioni *Come disinstallare* ed *Elimina tutti i dati* (in due passaggi, con backup facoltativo prima e conferma scritta). Nelle app native la disinstallazione si fa dal sistema.
 - **Condivisione in famiglia** (facoltativa, a pagamento): lo stesso guardaroba sincronizzato su tre telefoni (di più con posti aggiuntivi), cifrato end-to-end (vedi Privacy). Senza condivisione i tuoi dati non arrivano mai a un server (solo un conteggio anonimo settimanale, disattivabile).
 - Header di sicurezza sull'app servita.
 
-## Installazione su iPhone
+## Installazione
 
-Apri <https://app.ar.gxware.org> in Safari, tocca **Condividi → Aggiungi alla schermata Home**. Installala: se la usi solo in una scheda di Safari, dopo circa 7 giorni senza uso Safari può cancellare i dati del sito. Esporta comunque un backup ogni tanto.
+- **Android:** scarica `AR.apk` dall'[ultima release](https://github.com/gioxx/andata-ritorno/releases/latest) (passaggi e motivi su <https://ar.gxware.org/android/>). L'app controlla le release di GitHub e installa da sola le versioni nuove; ogni APK è firmato con la stessa chiave (impronta SHA-256 del certificato in quella pagina). Non è su Google Play.
+- **iPhone:** l'app per l'App Store è in fase di test. Nel frattempo apri <https://app.ar.gxware.org> in Safari, tocca **Condividi → Aggiungi alla schermata Home**. Installala: se la usi solo in una scheda di Safari, dopo circa 7 giorni senza uso Safari può cancellare i dati del sito.
+- **Web:** <https://app.ar.gxware.org> in un browser recente, installabile dal menu del browser.
+
+Le app native e la web app tengono i dati separati: spostali con un backup, o entra nella famiglia dall'app. Esporta comunque un backup ogni tanto.
 
 ## Privacy
 
-**Uso gratuito:** tutto resta sul tuo dispositivo, nello spazio del browser (IndexedDB). Non c'è nessun account e i tuoi dati non vengono mai inviati a un server: il sito serve solo i file statici dell'app. L'unica eccezione è un **conteggio anonimo d'uso**, attivo di default e disattivabile con un tocco (Menu → Statistiche anonime): al massimo una volta a settimana l'app invia la sua versione e due numeri a fasce larghe (capi, capi spostati nell'ultima settimana), senza alcun identificativo; il server si limita ad aggiungere uno a contatori settimanali. Nulla parte prima che l'app abbia mostrato un avviso una tantum. Il rovescio della medaglia è che **i backup sono una tua responsabilità**: l'app ti avvisa quando ci sono modifiche non ancora esportate.
+**Uso gratuito:** tutto resta sul tuo dispositivo, nello spazio del browser (IndexedDB). Non c'è nessun account e i tuoi dati non vengono mai inviati a un server: il sito serve solo i file statici dell'app. L'unica eccezione è un **conteggio anonimo d'uso**, attivo di default e disattivabile con un tocco (Menu → Statistiche anonime): al massimo una volta a settimana l'app invia la sua versione, due numeri a fasce larghe (capi, capi spostati nell'ultima settimana) e dove gira (web, Android, iPhone), senza alcun identificativo; il server si limita ad aggiungere uno a contatori settimanali. Nulla parte prima che l'app abbia mostrato un avviso una tantum. Il rovescio della medaglia è che **i backup sono una tua responsabilità**: l'app ti avvisa quando ci sono modifiche non ancora esportate.
 
 **Condivisione in famiglia** (facoltativa): capi, schede, categorie, foto e nomi vengono cifrati sul telefono (AES-GCM) con una chiave che non lascia mai i dispositivi della famiglia, poi salvati su Cloudflare (D1 e R2). Il server non può leggerli; vede solo identificativi casuali, dimensioni, orari di caricamento delle foto, il numero di dispositivi e quando ciascuno è stato attivo l'ultima volta. L'email di chi paga serve a inviare il codice di sblocco e, come hash con chiave (HMAC), a recuperare la licenza. Stripe (pagamenti), Resend (email) e Cloudflare (hosting) sono i responsabili del trattamento. Informativa completa, in italiano e in inglese: [`landing/public/legal/privacy.html`](landing/public/legal/privacy.html), pubblicata su <https://ar.gxware.org/legal/privacy> e raggiungibile dal menu dell'app.
 
@@ -48,6 +52,19 @@ npm run build    # build di produzione in app/dist
 ```
 
 JavaScript puro (moduli ES) con Vite, [idb](https://github.com/jakearchibald/idb), [fflate](https://github.com/101arrowz/fflate), icone [Lucide](https://lucide.dev) e il font Plus Jakarta Sans (ospitato in locale). Dispositivi di riferimento: Android (Chrome) e iPhone (Safari).
+
+### App native (Capacitor)
+
+`app/android` e `app/ios` racchiudono la stessa build con [Capacitor](https://capacitorjs.com):
+
+```bash
+cd app
+npm run build && npx cap sync      # copia app/dist in entrambi i progetti nativi
+cd android && ./gradlew assembleDirectDebug   # APK di debug (serve l'Android SDK)
+open ios/App/App.xcodeproj                    # iOS (serve Xcode)
+```
+
+Android ha due varianti: `direct` (l'APK delle release di GitHub, con l'aggiornamento integrato e il permesso di installare app) e `play` (un bundle per Google Play, senza nessuno dei due). Le release le fa `.github/workflows/android-release.yml`: pubblica un tag `android-v<versione>` (la versione in `app/package.json`, `-2`, `-3`… per un'altra build della stessa) e il workflow compila entrambe, controlla la firma dell'APK rispetto alla chiave di caricamento e pubblica `AR.apk` e `android.json` come ultima release, che le app installate leggono. La chiave di caricamento è nei secrets del repository (`ANDROID_UPLOAD_KEY`, `ANDROID_UPLOAD_KEY_PASSWORD`): non va mai cambiata, altrimenti le copie installate non potranno più aggiornarsi. I link d'invito e di licenza aprono le app tramite `/.well-known/assetlinks.json` e `apple-app-site-association` (`worker/src/appLinks.js`).
 
 ## Pubblicazione
 
@@ -64,7 +81,7 @@ Cambia il pattern `routes` in `worker/wrangler.app.toml` per pubblicarla su un t
 ## Struttura del progetto
 
 ```
-app/       l'app (src/, tests/, public/ icone e manifest)
+app/       l'app (src/, tests/, public/ icone e manifest; android/ e ios/ progetti nativi)
 worker/    il Cloudflare Worker: hosting dell'app e API `/api/*` della condivisione in famiglia
 landing/   pagina di presentazione e guida su ar.gxware.org (statica, con un suo Worker: `cd landing && npx wrangler deploy`)
 legacy/    il primo prototipo in un solo file, tenuto solo come riferimento per il suo formato di backup
@@ -84,6 +101,8 @@ I backup esportati dal vecchio prototipo (`andata-ritorno-AAAA-MM-GG.json`) si p
 - [x] Condivisione in famiglia tra telefoni
 - [x] Informativa privacy (app pubblica, dati premium sul server)
 - [x] Sito di presentazione <https://ar.gxware.org> (pagina prodotto e guida, in italiano e in inglese)
+- [x] App Android (APK dalle release di GitHub, si aggiorna da sola)
+- [ ] App per iPhone sull'App Store
 
 ## Note di pubblicazione del Worker e dell'API
 

@@ -4,10 +4,10 @@
 
 <p align="center"><em><a href="README.it.md">Leggi in italiano</a></em> · <a href="https://ar.gxware.org">ar.gxware.org</a> · <a href="https://app.ar.gxware.org">app.ar.gxware.org</a></p>
 
-A small installable web app to keep track of kids' clothes between **home** and **school** (nursery, kindergarten…).
+A small app (web, Android and iPhone) to keep track of kids' clothes between **home** and **school** (nursery, kindergarten…).
 Take a photo of each item once; from then on every item is either *a scuola* or *a casa* and moves with a tap — no more copying photos between notes to remember what is where.
 
-**Use it:** <https://app.ar.gxware.org> (product page and guide: <https://ar.gxware.org>) — open it on your phone and add it to the home screen. The UI is available in Italian and English (automatic, with a switch in the menu).
+**Use it:** the [Android app](https://ar.gxware.org/en/android/) (APK from GitHub Releases, updates itself), the [iPhone app](https://ar.gxware.org/en/ios/) (App Store, coming soon) or the web app at <https://app.ar.gxware.org>, added to the home screen. Product page and guide: <https://ar.gxware.org>. The UI is available in Italian and English (automatic, with a switch in the menu).
 
 ## Features
 
@@ -21,19 +21,23 @@ Take a photo of each item once; from then on every item is either *a scuola* or 
 - **Accessible**: keyboard navigation, screen reader labels and good contrast.
 - **iPhone support** and a readable navigation bar on Android.
 - **Backup / restore** as a single `.zip` file (photos included, with integrity checks). Every backup is read back and verified before it is saved. Importing merges by item, so restoring the same backup twice creates no duplicates.
-- **Works offline** and installs like an app (PWA).
+- **Works offline**: native apps for Android and iPhone, or the web app installed from the browser (PWA).
 - Light, dark or automatic theme.
-- **App menu**: an *Install app* button (native prompt where the browser offers it, steps otherwise), *How to uninstall* instructions, and *Delete all data* (two steps, with an optional backup first and a typed confirmation).
+- **App menu**: in the web app, an *Install app* button (native prompt where the browser offers it, steps otherwise), *How to uninstall* instructions, and *Delete all data* (two steps, with an optional backup first and a typed confirmation). The native apps leave uninstalling to the system.
 - **Family sharing** (optional, paid): keep the same wardrobe in sync on three phones (more with extra seats), end-to-end encrypted (see Privacy). Without it your data never reaches a server (only an anonymous weekly count, which you can turn off).
 - Security headers on the served app.
 
-## Installing on iPhone
+## Installing
 
-Open <https://app.ar.gxware.org> in Safari, tap **Share → Add to Home Screen**. Install it: if you only use it in a Safari tab, Safari may delete the site's data after about 7 days without use. Export backups regularly anyway.
+- **Android:** download `AR.apk` from the [latest release](https://github.com/gioxx/andata-ritorno/releases/latest) (steps and reasons on <https://ar.gxware.org/en/android/>). The app checks GitHub Releases and installs newer builds itself; every APK is signed with the same key (certificate SHA-256 on that page). It is not on Google Play.
+- **iPhone:** the App Store app is in testing. Meanwhile open <https://app.ar.gxware.org> in Safari, tap **Share → Add to Home Screen**. Install it: if you only use it in a Safari tab, Safari may delete the site's data after about 7 days without use.
+- **Web:** <https://app.ar.gxware.org> in any recent browser, installable from the browser menu.
+
+The native apps and the web app keep separate data: move it with a backup, or join the family from the app. Export backups regularly anyway.
 
 ## Privacy
 
-**Free use:** everything stays on your device, in the browser's storage (IndexedDB). There is no account and your data is never sent to a server: the site only serves the app's static files. The one exception is an **anonymous usage count**, on by default and off with one tap (Menu → Anonymous statistics): at most once a week the app sends its version and two numbers in broad ranges (items, items moved in the last week), with no identifier; the server only adds one to weekly counters. Nothing is sent before the app has shown a one-time notice. The flip side is that **backups are your responsibility** — the app reminds you when there are changes you haven't exported yet.
+**Free use:** everything stays on your device, in the browser's storage (IndexedDB). There is no account and your data is never sent to a server: the site only serves the app's static files. The one exception is an **anonymous usage count**, on by default and off with one tap (Menu → Anonymous statistics): at most once a week the app sends its version, two numbers in broad ranges (items, items moved in the last week) and where it runs (web, Android, iPhone), with no identifier; the server only adds one to weekly counters. Nothing is sent before the app has shown a one-time notice. The flip side is that **backups are your responsibility** — the app reminds you when there are changes you haven't exported yet.
 
 **Family sharing** (optional): items, tabs, categories, photos and names are encrypted on the phone (AES-GCM) with a key that never leaves the family's devices, then stored on Cloudflare (D1 and R2). The server cannot read them; it sees only random ids, sizes, photo upload times, the device count and when each device was last active. The payer's email is used to send the unlock code and, as a keyed hash (HMAC), to recover the licence. Stripe (payments), Resend (emails) and Cloudflare (hosting) are the processors. Full policy, in Italian and English: [`landing/public/legal/privacy.html`](landing/public/legal/privacy.html), served at <https://ar.gxware.org/legal/privacy> and linked from the app menu.
 
@@ -48,6 +52,19 @@ npm run build    # production build in app/dist
 ```
 
 Plain JavaScript (ES modules) with Vite, [idb](https://github.com/jakearchibald/idb), [fflate](https://github.com/101arrowz/fflate), [Lucide](https://lucide.dev) icons and the Plus Jakarta Sans font (self-hosted). Target devices: Android (Chrome) and iPhone (Safari).
+
+### Native apps (Capacitor)
+
+`app/android` and `app/ios` wrap the same build with [Capacitor](https://capacitorjs.com):
+
+```bash
+cd app
+npm run build && npx cap sync      # copy app/dist into both shells
+cd android && ./gradlew assembleDirectDebug   # debug APK (needs the Android SDK)
+open ios/App/App.xcodeproj                    # iOS (needs Xcode)
+```
+
+Android has two flavours: `direct` (the APK on GitHub Releases, with the in-app updater and the install permission) and `play` (a bundle for Google Play, without either). Releases come from `.github/workflows/android-release.yml`: push a tag `android-v<version>` (the version in `app/package.json`, `-2`, `-3`… for another build of it) and it builds both, checks the APK's signature against the upload key and publishes `AR.apk` and `android.json` as the latest release, which installed apps read. The upload key is in the repository secrets (`ANDROID_UPLOAD_KEY`, `ANDROID_UPLOAD_KEY_PASSWORD`): never change it, or installed copies can no longer update. Invite and licence links open the apps through `/.well-known/assetlinks.json` and `apple-app-site-association` (`worker/src/appLinks.js`).
 
 ## Deploy
 
@@ -64,7 +81,7 @@ Change the `routes` pattern in `worker/wrangler.app.toml` to deploy it on your o
 ## Project structure
 
 ```
-app/       the app (src/, tests/, public/ icons and manifest)
+app/       the app (src/, tests/, public/ icons and manifest; android/ and ios/ native shells)
 worker/    the Cloudflare Worker: app hosting and the `/api/*` family sharing API
 landing/   the product page and guide on ar.gxware.org (static, its own Worker: `cd landing && npx wrangler deploy`)
 legacy/    the first single-file prototype, kept only as reference for its backup format
@@ -84,6 +101,8 @@ Backups exported from the old prototype (`andata-ritorno-AAAA-MM-GG.json`) can s
 - [x] Family sharing between phones
 - [x] Privacy policy (public app, premium data on the server)
 - [x] Landing site <https://ar.gxware.org> (product page and guide, in Italian and English)
+- [x] Android app (APK on GitHub Releases, updates itself)
+- [ ] iPhone app on the App Store
 
 ## Worker and API deploy notes
 
