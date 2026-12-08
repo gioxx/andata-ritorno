@@ -97,6 +97,23 @@ describe('API hardening', () => {
     }
   });
 
+  it('lets the native apps call every route cross-origin, with the token header', async () => {
+    for (const origin of ['capacitor://localhost', 'https://localhost']) {
+      const pre = await call('/api/sync', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'PUT' } });
+      expect(pre.status).toBe(204);
+      expect(pre.headers.get('access-control-allow-origin')).toBe(origin);
+      expect(pre.headers.get('access-control-allow-methods')).toContain('DELETE');
+      expect(pre.headers.get('access-control-allow-headers')).toContain('authorization');
+      const res = await call('/api/invites/info?t=x', { headers: { origin } });
+      expect(res.status).not.toBe(403);
+      expect(res.headers.get('access-control-allow-origin')).toBe(origin);
+    }
+    // Other schemes or hosts that only look alike stay out.
+    for (const origin of ['capacitor://evil.example', 'http://localhost', 'https://localhost.evil.example']) {
+      expect((await call('/api/invites/info?t=x', { headers: { origin } })).status).toBe(403);
+    }
+  });
+
   it('accepts JSON bodies only when declared as JSON', async () => {
     const body = JSON.stringify({ code: 'AR-XXXX-XXXX-XXXX' });
     expect((await call('/api/redeem', { method: 'POST', headers: { 'content-type': 'text/plain' }, body })).status).toBe(415);

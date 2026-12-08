@@ -1,0 +1,37 @@
+// Store apps open invite and licence links themselves (Android App Links, iOS Universal Links).
+// Without the app installed the same links keep opening the web app, as before.
+
+// Only these paths go to the app: everything else (the app itself, /unlock after a payment) stays web.
+export const APP_LINK_PATHS = ['/join', '/licence'];
+
+// SHA-256 of the certificates that sign the Android app. The fixed debug key (app/android/app/debug.p12)
+// for test builds; add the Play App Signing key here once the app is on Google Play.
+const ANDROID_CERTS = [
+  '15:BE:B5:B6:C4:AC:96:98:56:F6:81:E8:1F:45:6B:7D:80:D0:ED:DD:08:F9:DD:F8:EA:16:67:C2:CF:70:11:81',
+];
+const ANDROID_PACKAGE = 'org.gxware.ar';
+const IOS_APP_ID = '4P8X23N73V.org.gxware.ar'; // Team ID . bundle id
+
+export const assetLinks = () => [
+  {
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: ANDROID_CERTS },
+  },
+];
+
+export const appleAppSiteAssociation = () => ({
+  applinks: {
+    details: [{ appIDs: [IOS_APP_ID], components: APP_LINK_PATHS.map((p) => ({ '/': p, comment: `${p} links` })) }],
+  },
+});
+
+/** The two verification files, or null for any other path. */
+export function appLinkFile(pathname) {
+  const body = pathname === '/.well-known/assetlinks.json' ? assetLinks()
+    : pathname === '/.well-known/apple-app-site-association' ? appleAppSiteAssociation()
+    : null;
+  if (!body) return null;
+  return new Response(JSON.stringify(body), {
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' },
+  });
+}
