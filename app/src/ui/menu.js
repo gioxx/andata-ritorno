@@ -10,7 +10,7 @@ import { keepFocus } from './focus.js'
 import { withBusy, importFile, pickImportFile } from './importFlow.js'
 import { getTheme, setTheme } from '../theme.js'
 import { t, getLang, getLangChoice, setLang, onLangChange } from '../i18n.js'
-import { currentPlatform, isStandalone, openExternal, paymentsOn } from '../platform.js'
+import { currentPlatform, isStandalone, isNative, openExternal, paymentsOn } from '../platform.js'
 import { PRIVACY_URL } from '../legal.js'
 import { canPromptInstall, promptInstall } from '../install.js'
 import { openInstallSteps, openUninstallSteps } from './appDialogs.js'
@@ -49,7 +49,8 @@ const menuItem = (act, icon, label, extra = '', cls = '') => `<button type="butt
 
 /** Ask the browser not to evict our data; null when unsupported. */
 async function persistence() {
-  if (!navigator.storage?.persist) return null
+  // The store app's data is the app's own, not a site's the browser may evict: no line about it.
+  if (isNative() || !navigator.storage?.persist) return null
   try { return (await navigator.storage.persisted()) || (await navigator.storage.persist()) } catch { return null }
 }
 
@@ -102,7 +103,9 @@ async function openMenu() {
   if (!dlg.open) openModal(dlg)
 }
 
-const menuHtml = () => `<h3 class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>${t('app.name')}</span> <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
+// The store app has no uninstall steps or local wipe: the system does both (app info > clear storage,
+// uninstall); leaving the family still deletes the server copy, from the family section.
+export const menuHtml = (native = isNative()) => `<h3 class="brand"><img src="/icons/icon.svg" alt="" width="32" height="32"><span>${t('app.name')}</span> <button type="button" class="close" data-menu="close" aria-label="${t('common.close')}">${closeIcon}</button></h3>
     <h4>${t('menu.family')}</h4>
     <div id="familySection"></div>
     <details id="backupSection" open><summary><h4>${t('menu.backup')}</h4></summary>
@@ -120,11 +123,11 @@ const menuHtml = () => `<h3 class="brand"><img src="/icons/icon.svg" alt="" widt
     <div class="seg" id="langSeg"></div>
     <h4>${t('menu.app')}</h4>
     ${isStandalone() ? '' : menuItem('install', smartphoneIcon, t('menu.installApp'))}
-    ${menuItem('uninstall', uninstallIcon, t('menu.uninstallHow'))}
+    ${native ? '' : menuItem('uninstall', uninstallIcon, t('menu.uninstallHow'))}
     ${menuItem('guide', guideIcon, t('menu.guide'))}
     ${menuItem('privacy', shieldIcon, t('menu.privacy'))}
     <button type="button" class="menuItem" id="statsSwitch" role="switch" aria-checked="false"><span class="ic">${statsIcon}</span><span class="txt">${t('menu.stats')}<small>${t('menu.statsHint')}</small></span><span class="badge"></span></button>
-    ${menuItem('wipe', eraseIcon, t('menu.wipe'), '', ' danger')}
+    ${native ? '' : menuItem('wipe', eraseIcon, t('menu.wipe'), '', ' danger')}
     ${menuFooter()}`
 
 function build() {

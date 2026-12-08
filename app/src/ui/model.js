@@ -1,7 +1,6 @@
 // Pure helpers behind the menu and the import flow (no DOM, unit-tested).
 import { t, getLang } from '../i18n.js'
 import { esc } from './esc.js'
-import { isNative } from '../platform.js'
 
 /** "N capi · ultimo backup: <date>|mai" */
 /** @param {boolean} [synced] in an active family: the server keeps an encrypted copy, no backup nag */
@@ -75,8 +74,7 @@ const ERROR_KEY = {
 
 /** User-facing text for any failed action (see reportError). */
 // The native app has no other tabs to close.
-const NATIVE_KEY = { 'wipe.failed': 'wipe.failedNative' }
-const keyOf = (code) => { const k = ERROR_KEY[code]; return k && isNative() ? NATIVE_KEY[k] ?? k : k }
+const keyOf = (code) => ERROR_KEY[code]
 
 export function errorMessage(e, ctx) {
   return missingPhotoMessage(e, ctx) ?? (keyOf(e?.message) ? t(keyOf(e.message)) : t('error.generic', { message: e?.message ?? e }))

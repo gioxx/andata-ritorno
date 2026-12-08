@@ -2,7 +2,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { backAction, cancelDialog, isDarkPage } from '../src/native.js'
 import { paymentsOn } from '../src/platform.js'
-import { errorMessage } from '../src/ui/model.js'
 import { setLang } from '../src/i18n.js'
 
 afterEach(() => {
@@ -57,11 +56,11 @@ describe('native app texts and payments', () => {
     expect(paymentsOn()).toBe(false)
   })
 
-  it('does not ask to close other tabs in the native app', () => {
-    setLang('en')
-    const err = new Error('wipe-failed')
-    expect(errorMessage(err)).toContain('other A/R tabs')
-    globalThis.Capacitor = { isNativePlatform: () => true }
-    expect(errorMessage(err)).toBe("Couldn't delete the data: close A/R and try again.")
+  it('the store app has no uninstall steps or local wipe in the menu', async () => {
+    const { menuHtml } = await import('../src/ui/menu.js')
+    expect(menuHtml(false)).toContain('data-menu="uninstall"')
+    expect(menuHtml(false)).toContain('data-menu="wipe"')
+    expect(menuHtml(true)).not.toContain('data-menu="uninstall"')
+    expect(menuHtml(true)).not.toContain('data-menu="wipe"')
   })
 })

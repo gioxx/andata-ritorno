@@ -1,6 +1,6 @@
 // Info dialogs of the "App" menu section: manual install steps and how to uninstall.
 import { t } from '../i18n.js'
-import { installSteps, uninstallSteps, stepGroups, currentPlatform, isNative } from '../platform.js'
+import { installSteps, uninstallSteps, stepGroups, currentPlatform } from '../platform.js'
 import { openModal } from './dialogs.js'
 
 /** Build, show and (once closed) discard a dialog with a title, body html and a close button. */
@@ -21,4 +21,4 @@ export const openInstallSteps = (platform = currentPlatform()) =>
 
 /** Uninstall steps plus the reminder that data stays until "Delete all data". */
 export const openUninstallSteps = (platform = currentPlatform()) =>
-  showInfo(t('uninstall.title'), `${groupsHtml(stepGroups(platform, uninstallSteps))}<p class="note">${t(isNative() ? 'uninstall.noticeNative' : 'uninstall.notice')}</p>`)
+  showInfo(t('uninstall.title'), `${groupsHtml(stepGroups(platform, uninstallSteps))}<p class="note">${t('uninstall.notice')}</p>`)
