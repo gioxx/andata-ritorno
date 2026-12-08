@@ -1,10 +1,13 @@
-# Signed Android App Bundle (AAB) for Google Play, built by hand from the Actions tab.
+# Signed Android App Bundle (AAB) for Google Play: push a tag android-<anything> (works from any
+# branch), or run it by hand from the Actions tab once this file is on the default branch.
 # The upload key comes from the repo secrets (ANDROID_UPLOAD_KEY = base64 of the PKCS12 keystore,
 # ANDROID_UPLOAD_KEY_PASSWORD); Google re-signs the app with its own key (Play App Signing).
 # The build number is this workflow's run number: each upload to Play is higher than the last.
 name: android-release
 on:
   workflow_dispatch:
+  push:
+    tags: ['android-*']
 permissions:
   contents: read
 jobs:
