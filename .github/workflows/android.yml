@@ -6,8 +6,10 @@ name: android
 on:
   workflow_dispatch:
   push:
-    branches: [native-capacitor]
+    branches: [main]
     paths: ['app/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['app/**', '.github/workflows/android.yml'] # Dependabot's Gradle bumps get a real build too
 permissions:
   contents: read
 jobs:
