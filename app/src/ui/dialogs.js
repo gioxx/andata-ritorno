@@ -11,16 +11,32 @@ import { sinceText } from './since.js'
 import { t, onLangChange } from '../i18n.js'
 import { resolve, lastActivator, locator, keepFocus } from './focus.js'
 import { showAlert } from './ask.js'
+import { isNative } from '../platform.js'
 
 
 // ---- Shared modal behaviour -------------------------------------------------------------
 const FOCUSABLE = 'input:not([type="hidden"]), select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])'
 const usable = (el) => !el.disabled && !el.hidden && !el.closest('[hidden], [inert]') && el.getAttribute('tabindex') !== '-1'
 const firstControl = (el) => [...el.querySelectorAll(FOCUSABLE)].find(usable)
+const TEXT_FIELD = 'textarea, input:not([type="button"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="reset"], [type="image"])'
+/** A phone or tablet (or the store app): focusing a text field would pop the on-screen keyboard. */
+const touchFirst = () => isNative() || (globalThis.matchMedia?.('(pointer: coarse)').matches ?? false)
+/**
+ * What a modal focuses when it opens. On a touch screen never a text field: the keyboard would
+ * cover half the dialog before the user chose to type. The title takes focus instead, so a screen
+ * reader still starts from the right place; with a mouse and keyboard the field keeps it.
+ */
+export function initialFocus(el, wanted) {
+  const target = wanted ?? firstControl(el)
+  if (!target || !touchFirst() || !target.matches(TEXT_FIELD)) return target
+  const title = el.querySelector('h2, h3') ?? el
+  title.setAttribute('tabindex', '-1')
+  return title
+}
 /** The opener is gone (redrawn away): land on the topmost open modal, else the menu button, never <body>. */
 function focusFallback() {
   const top = [...stack].reverse().find((m) => !m.done && m.isOpen())
-  const target = (top && firstControl(top.el)) || document.querySelector('.menu') || document.querySelector('h1')
+  const target = (top && initialFocus(top.el)) || document.querySelector('.menu') || document.querySelector('h1')
   if (target && !target.matches('button, input, select, textarea, a[href]')) target.setAttribute('tabindex', '-1')
   target?.focus({ preventScroll: true })
 }
@@ -67,7 +83,7 @@ export function openModal(el, { returnFocus = null, focus = null } = {}) {
   if (handed) handed.handedOff = true
   stack.push(entry)
   if (focus && !focus.matches(FOCUSABLE)) focus.setAttribute('tabindex', '-1')
-  ;(focus ?? firstControl(el))?.focus({ preventScroll: true })
+  initialFocus(el, focus)?.focus({ preventScroll: true })
   const onKey = (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || !isDialog) return
     e.preventDefault() // closed here, through the same path as the native Escape (honours `cancel`)
