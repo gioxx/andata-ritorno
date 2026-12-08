@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         webReady = false;
         splash.setKeepOnScreenCondition(() -> !webReady && SystemClock.uptimeMillis() - start < MAX_SPLASH_MS);
         registerPlugin(SplashPlugin.class);
+        for (Class<? extends com.getcapacitor.Plugin> plugin : Channel.plugins()) registerPlugin(plugin); // the direct APK's updater
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

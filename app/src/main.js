@@ -168,10 +168,19 @@ async function startApp() {
     // Store app: an invite or licence link tapped elsewhere opens the app (App Links / Universal
     // Links) and goes to the same screen as on the web. Some systems report the launch link twice.
     if (isNative()) {
-      // An app version the server no longer serves asks to update from the store, and stops there.
+      // The Android APK from GitHub Releases updates itself (the Play and App Store builds have no
+      // ArUpdate plugin): a newer build is announced with the web app's notice.
+      const updater = globalThis.Capacitor.isPluginAvailable('ArUpdate')
+        ? Promise.all([import('@capacitor/core'), import('./ui/appUpdate.js')])
+          .then(([core, m]) => m.initAppUpdate({ plugin: core.registerPlugin('ArUpdate'), toast: initUpdateToast }))
+          .catch(() => null)
+        : Promise.resolve(null);
+      // An app version the server no longer serves asks to update, and stops there.
       import('./ui/storeUpdate.js').then(async (m) => {
         const { update, url } = await m.needsUpdate({ platform: globalThis.Capacitor.getPlatform(), version: VERSION });
-        if (update) m.showUpdateWall(url);
+        if (!update) return;
+        const direct = await updater;
+        m.showUpdateWall(direct ? null : url, direct ? (say) => direct.installNow(say) : undefined);
       }).catch(() => {});
       let last = '';
       import('./native.js').then((m) => m.onAppLink((url) => {

@@ -29,15 +29,21 @@ export async function needsUpdate({ platform, version, fetchFn = (...a) => fetch
   }
 }
 
-/** The screen over everything; the data stays on the phone for the updated app. */
-export function showUpdateWall(url) {
+/**
+ * The screen over everything; the data stays on the phone for the updated app.
+ * @param {string|null} url the store page (Play, App Store)
+ * @param {(say: (text: string) => void) => unknown} [install] the APK from GitHub installs in place
+ *   instead, telling its progress in the screen's text
+ */
+export function showUpdateWall(url, install) {
   const el = document.createElement('div')
   el.className = 'update-wall'
   el.setAttribute('role', 'alertdialog')
   el.setAttribute('aria-modal', 'true')
   el.setAttribute('aria-labelledby', 'updateWallTitle')
-  el.innerHTML = `<img src="/icons/icon.svg" alt="" width="72" height="72"><h2 id="updateWallTitle">${esc(t('storeUpdate.title'))}</h2><p>${esc(t('storeUpdate.body'))}</p>${url ? `<button type="button" class="primary">${esc(t('storeUpdate.action'))}</button>` : ''}`
-  el.querySelector('button')?.addEventListener('click', () => openExternal(url))
+  el.innerHTML = `<img src="/icons/icon.svg" alt="" width="72" height="72"><h2 id="updateWallTitle">${esc(t('storeUpdate.title'))}</h2><p>${esc(t(install ? 'storeUpdate.bodyDirect' : 'storeUpdate.body'))}</p>${url || install ? `<button type="button" class="primary">${esc(t('storeUpdate.action'))}</button>` : ''}`
+  const say = (text) => { el.querySelector('p').textContent = text }
+  el.querySelector('button')?.addEventListener('click', () => (install ? install(say) : openExternal(url)))
   for (const n of document.body.children) n.inert = true
   document.body.append(el)
   return el

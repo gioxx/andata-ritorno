@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { olderThan, needsUpdate, showUpdateWall } from '../src/ui/storeUpdate.js'
 
 afterEach(() => { document.body.innerHTML = '' })
@@ -29,5 +29,13 @@ describe('store app updates', () => {
     expect(wall.getAttribute('role')).toBe('alertdialog')
     expect(document.getElementById('app').inert).toBe(true)
     expect(wall.querySelector('button')).not.toBeNull()
+  })
+  it('installs the GitHub APK in place, with its progress in the screen', async () => {
+    document.body.innerHTML = '<div id="app"></div>'
+    const install = vi.fn((say) => say('50%'))
+    const wall = showUpdateWall(null, install)
+    wall.querySelector('button').click()
+    expect(install).toHaveBeenCalled()
+    expect(wall.querySelector('p').textContent).toBe('50%')
   })
 })
