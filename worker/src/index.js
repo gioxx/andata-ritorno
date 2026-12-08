@@ -1,3 +1,4 @@
+import { appLinkFile } from './appLinks.js';
 import { HttpError, clientIp, json, limited, route } from './http.js';
 import { familyRoutes } from './family.js';
 import { licenceRoutes } from './licence.js';
@@ -59,6 +60,7 @@ function withCors(res, origin) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/.well-known/')) return appLinkFile(url.pathname) ?? env.ASSETS.fetch(req);
     if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const origin = req.headers.get('origin');
     const native = origin && NATIVE_ORIGINS.has(origin) ? origin : null;
