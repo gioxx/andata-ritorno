@@ -367,3 +367,4 @@ html:has(dialog[open]) { overflow: hidden; }
 .number-tiles li { padding: var(--space-lg); border-radius: var(--radius-section); background: var(--color-chip); color: var(--color-muted); font-weight: 600; }
 .number-tiles li[hidden] { display: none; }
 .number-tiles b { display: block; font-size: var(--text-2xl); font-weight: 800; color: var(--color-ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fingerprint code { overflow-wrap: anywhere; word-break: break-all; }

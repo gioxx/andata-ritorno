@@ -52,6 +52,9 @@
 <p>Le statistiche hanno uno scopo puramente conoscitivo: capire quanto e come si usa A/R, per decidere cosa migliorare. Sul sito mostriamo al massimo il totale settimanale, arrotondato per difetto alla decina e nascosto sotto dieci. Non vengono mai unite ad altri dati, vendute o usate per pubblicità.</p>
 <p>Sono attive di default, ma prima di inviare qualunque cosa l'app te lo dice con un avviso: puoi disattivarle subito da lì, o in ogni momento da Menu → Statistiche anonime. Sul telefono restano solo la tua scelta e la settimana dell'ultimo invio. I telefoni in una famiglia non inviano questo conteggio: il loro uso è già visibile, in forma aggregata, dal server della condivisione.</p>
 
+<h2 id="it-updates">Aggiornamenti dell'app Android scaricata dal sito</h2>
+<p>L'app Android che scarichi dal sito (non quella di Google Play) controlla da sola se c'è una versione nuova: all'avvio e poi ogni qualche ora, chiede a GitHub il file che descrive l'ultima versione e, se tocchi <strong>Aggiorna</strong>, scarica il nuovo pacchetto da lì. La richiesta non contiene nulla di tuo: né identificativi, né capi, né dati della famiglia. Come per ogni download, GitHub vede l'indirizzo IP del telefono.</p>
+
 <h2>Condivisione in famiglia (a pagamento)</h2>
 <p>Solo se crei una famiglia, accetti un invito o ripristini una famiglia con il kit, i dati vengono sincronizzati tra i telefoni tramite Cloudflare (database D1 e archivio R2). Prima di partire dal telefono, capi, schede, categorie, foto, nome della famiglia e nomi dei telefoni sono cifrati (AES-GCM 256 bit) con una chiave generata sul tuo telefono. Quella chiave e il segreto del kit di recupero non vengono mai inviati al server in chiaro: chi gestisce il servizio non può leggere i tuoi dati.</p>
 <p>Il server vede invece questi metadati: identificatori casuali (famiglia, telefono, record, foto), numeri di sequenza, dimensioni, orari di caricamento delle foto, numero di telefoni collegati e, per ogni telefono, quando è stato aggiunto e quando è stato attivo l'ultima volta. Conserva inoltre solo l'impronta (hash) dei codici e dei token di accesso, non i valori.</p>
@@ -71,6 +74,7 @@
 <li><strong>Cloudflare</strong>: hosting del sito, database D1 e archivio R2. Come ogni fornitore di rete può trattare dati tecnici di connessione (come l'indirizzo IP) per far funzionare e proteggere il servizio; usiamo l'indirizzo IP solo per limitare gli abusi.</li>
 <li><strong>Stripe</strong> e <strong>Link</strong>: pagamenti, come sopra.</li>
 <li><strong>Resend</strong>: invio delle email, come sopra.</li>
+<li><strong>GitHub</strong>: pubblica il codice di A/R e i pacchetti dell'app Android scaricata dal sito, come sopra.</li>
 </ul>
 <p>Non vendiamo né cediamo dati a nessun altro.</p>
 
@@ -125,6 +129,9 @@
 <p>The statistics serve one purpose only: understanding how much and how A/R is used, to decide what to improve. On the website we show at most the weekly total, rounded down to the nearest ten and hidden below ten. They are never combined with other data, sold or used for advertising.</p>
 <p>They are on by default, but before anything is sent the app tells you with a notice: you can turn them off right there, or at any time from Menu → Anonymous statistics. All that stays on the phone is your choice and the week of the last send. Phones in a family do not send this count: their use is already visible, in aggregate, from the sharing server.</p>
 
+<h2 id="en-updates">Updates of the Android app downloaded from the website</h2>
+<p>The Android app you download from the website (not the Google Play one) checks for a new version by itself: at launch and then every few hours, it asks GitHub for the file describing the latest version and, if you tap <strong>Update</strong>, downloads the new package from there. The request carries nothing of yours: no identifier, no items, no family data. As with any download, GitHub sees the phone's IP address.</p>
+
 <h2>Family sharing (paid)</h2>
 <p>Only if you create a family, accept an invite or restore a family with the kit is data synced between phones, through Cloudflare (D1 database and R2 storage). Before it leaves the phone, items, tabs, categories, photos, the family name and the phone names are encrypted (AES-GCM, 256-bit) with a key generated on your phone. That key and the recovery kit secret are never sent to the server in plaintext: whoever runs the service cannot read your data.</p>
 <p>The server does see this metadata: random identifiers (family, phone, record, photo), sequence numbers, sizes, photo upload times, how many phones are connected and, for each phone, when it was added and when it was last active. It also keeps only hashes of codes and access tokens, never the values themselves.</p>
@@ -144,6 +151,7 @@
 <li><strong>Cloudflare</strong>: hosting of the site, D1 database and R2 storage. Like any network provider it may process technical connection data (such as the IP address) to run and protect the service; we use the IP address only to limit abuse.</li>
 <li><strong>Stripe</strong> and <strong>Link</strong>: payments, as above.</li>
 <li><strong>Resend</strong>: email delivery, as above.</li>
+<li><strong>GitHub</strong>: publishes A/R's code and the packages of the Android app downloaded from the website, as above.</li>
 </ul>
 <p>We do not sell or share data with anyone else.</p>
 
