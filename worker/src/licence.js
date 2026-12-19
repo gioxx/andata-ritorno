@@ -42,7 +42,7 @@ async function defer(ctx, promise) {
   else await promise;
 }
 
-const emailHmac = (env, email) => hmacHex(env.EMAIL_HMAC_KEY, email.trim().toLowerCase());
+export const emailHmac = (env, email) => hmacHex(env.EMAIL_HMAC_KEY, email.trim().toLowerCase());
 
 /** Statements creating a family and its first device, each run only if `guard` (an SQL condition) holds. */
 function insertFamilyAndDevice(env, f, licenceId, tokenHash, at, guard, guardArgs) {
@@ -325,7 +325,7 @@ async function licenceEmail(req, env, ctx) {
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000 + LINK_TTL_MS).toISOString();
     const caps = `(SELECT COUNT(*) FROM licence_links k WHERE k.licence_id = ?2 AND k.used_at IS NULL AND k.expires_at > ?4) < ?5
        AND (SELECT COUNT(*) FROM licence_links k WHERE k.licence_id = ?2 AND k.expires_at > ?6) < ?7`;
-    const { results } = await env.DB.prepare(`SELECT l.id FROM licences l WHERE l.email_hmac = ?1 ORDER BY l.created_at LIMIT 5`)
+    const { results } = await env.DB.prepare(`SELECT l.id FROM licences l WHERE l.email_hmac = ?1 AND l.blocked_at IS NULL ORDER BY l.created_at LIMIT 5`)
       .bind(await emailHmac(env, email))
       .all();
     if (!results.length) return;
@@ -363,7 +363,7 @@ async function licenceRestart(req, env) {
   const linkHash = await sha256Hex(body.linkToken);
   const at = new Date().toISOString();
   const link = await env.DB.prepare(
-    'SELECT k.licence_id, k.used_at, k.expires_at, l.family_id AS old FROM licence_links k JOIN licences l ON l.id = k.licence_id WHERE k.hash = ?',
+    'SELECT k.licence_id, k.used_at, k.expires_at, l.family_id AS old, l.blocked_at FROM licence_links k JOIN licences l ON l.id = k.licence_id WHERE k.hash = ?',
   )
     .bind(linkHash)
     .first();
@@ -372,6 +372,8 @@ async function licenceRestart(req, env) {
   const expired = () => {
     throw new HttpError(410, 'link-expired');
   };
+  // A licence blocked for abuse never restarts: that would also purge the frozen family's data.
+  if (link.blocked_at) expired();
   if (link.used_at || link.expires_at <= at) return (await replay(env, licenceId, f)) ?? expired();
   await requireRegistrationsOpen(env);
   // The new family id must differ from the old one: it is the marker of the request that used the link.
@@ -386,7 +388,7 @@ async function licenceRestart(req, env) {
     results = await env.DB.batch([
       env.DB.prepare('UPDATE licence_links SET used_at = ? WHERE hash = ? AND used_at IS NULL AND expires_at > ?').bind(at, linkHash, at),
       // Only the request that just used the link moves the licence (see slot() for changes()).
-      env.DB.prepare('UPDATE licences SET family_id = ? WHERE id = ? AND changes() = 1').bind(f.familyId, licenceId),
+      env.DB.prepare('UPDATE licences SET family_id = ? WHERE id = ? AND blocked_at IS NULL AND changes() = 1').bind(f.familyId, licenceId),
       // Every other open link of this licence dies too: none may restart the new family.
       env.DB.prepare(`UPDATE licence_links SET used_at = ? WHERE licence_id = ? AND used_at IS NULL AND ${claimed}`).bind(at, licenceId, ...guard),
       ...purge,

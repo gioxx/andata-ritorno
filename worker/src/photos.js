@@ -1,5 +1,5 @@
 import { HttpError, json, readBody } from './http.js';
-import { randomToken, requireActiveDevice } from './auth.js';
+import { familySuspended, randomToken, requireActiveDevice } from './auth.js';
 import { OP_UNITS, PHOTO_UNITS, spendDaily, spendNow } from './store.js';
 import { ID } from './validate.js';
 
@@ -75,14 +75,15 @@ async function put(req, env, ctx, { pid }) {
   // The family must still exist: one purged while this body was arriving takes no new photos.
   // It must also fit the family's photo count and its share of bytes; a replacement that does not
   // grow the family always fits, so a family above a lowered cap can still shrink.
-  const fits = `(EXISTS (SELECT 1 FROM families WHERE id = ?2)
+  // A family frozen for abuse takes no writes: its server copy is kept as it is (admin.js moderate).
+  const fits = `(EXISTS (SELECT 1 FROM families WHERE id = ?2 AND frozen_at IS NULL)
     AND (EXISTS (SELECT 1 FROM photos WHERE family_id = ?2 AND pid = ?3) OR (SELECT COUNT(*) FROM photos WHERE family_id = ?2) < ?5)
     AND (${delta} <= 0 OR (SELECT COALESCE(SUM(size), 0) FROM photos WHERE family_id = ?2) + ${delta} <= ?6))`;
   const results = await env.DB.batch([
     env.DB.prepare('SELECT size, uploaded_at, ready FROM photos WHERE family_id = ? AND pid = ?').bind(familyId, pid),
     // Which limit refused it, if one did (same snapshot as the reservation below).
     env.DB.prepare(
-      `SELECT EXISTS (SELECT 1 FROM families WHERE id = ?2) AS family,
+      `SELECT EXISTS (SELECT 1 FROM families WHERE id = ?2) AS family, EXISTS (SELECT 1 FROM families WHERE id = ?2 AND frozen_at IS NOT NULL) AS frozen,
          (EXISTS (SELECT 1 FROM photos WHERE family_id = ?2 AND pid = ?3) OR (SELECT COUNT(*) FROM photos WHERE family_id = ?2) < ?5)
          AND (${delta} <= 0 OR (SELECT COALESCE(SUM(size), 0) FROM photos WHERE family_id = ?2) + ${delta} <= ?6) AS ok`,
     ).bind(size, familyId, pid, null, MAX_PHOTOS, MAX_FAMILY_PHOTO_BYTES),
@@ -106,16 +107,15 @@ async function put(req, env, ctx, { pid }) {
   if (results[5].meta.changes !== 1) {
     const why = results[1].results[0];
     if (!why.family) throw new HttpError(401, 'unauthorized');
+    if (why.frozen) throw familySuspended();
     throw new HttpError(413, why.ok ? 'limit-storage' : 'limit-photos');
   }
   const old = results[0].results[0] ?? null;
   // The statements below only touch the row while it is still this request's own.
   const mine = 'EXISTS (SELECT 1 FROM photos WHERE family_id = ?1 AND pid = ?2 AND uploaded_at = ?3 AND size = ?4)';
-  try {
-    await env.PHOTOS.put(key, body);
-  } catch (e) {
-    // Give the reservation back so a failed upload does not eat the budget; the previous object
-    // (if any) was not touched.
+  // Give the reservation back (the row returns to the previous upload, if any; that object was
+  // not touched), so a failed or refused upload does not eat the budget.
+  const giveBack = async () => {
     try {
       await env.DB.batch(
         old == null
@@ -139,11 +139,19 @@ async function put(req, env, ctx, { pid }) {
     } catch (undoError) {
       console.error('photo reservation undo failed', familyId, pid, undoError);
     }
+  };
+  try {
+    await env.PHOTOS.put(key, body);
+  } catch (e) {
+    await giveBack();
     throw e;
   }
+  // Frozen while the body was arriving: this upload never replaces the kept copy.
   const done = await env.DB.batch([
-    env.DB.prepare('UPDATE photos SET ready = 1 WHERE family_id = ? AND pid = ? AND uploaded_at = ?').bind(familyId, pid, token),
-    env.DB.prepare('SELECT 1 FROM families WHERE id = ?').bind(familyId),
+    env.DB.prepare(
+      'UPDATE photos SET ready = 1 WHERE family_id = ?1 AND pid = ?2 AND uploaded_at = ?3 AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?1 AND frozen_at IS NOT NULL)',
+    ).bind(familyId, pid, token),
+    env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(familyId),
   ]);
   if (done[0].meta.changes === 1) {
     // This upload is the photo now: the objects of earlier ones are nobody's.
@@ -153,6 +161,11 @@ async function put(req, env, ctx, { pid }) {
       console.error('photo cleanup failed', familyId, pid, e);
     }
     return new Response(null, { status: 204 });
+  }
+  if (done[1].results[0]?.frozen_at) {
+    await giveBack();
+    await env.PHOTOS.delete(key);
+    throw familySuspended();
   }
   // The row is no longer this upload's: a newer upload took it, the photo was deleted, or the family
   // was purged meanwhile (its prefix already swept). This object is nobody's either way.
@@ -201,6 +214,8 @@ async function remove(req, env, ctx, { pid }) {
   const { familyId, deviceId } = await requireActiveDevice(env, req);
   checkPid(pid);
   await spendNow(env.DB, deviceId, OP_UNITS, familyId);
+  // Checked again right before the objects go: a freeze since the authentication keeps them.
+  if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(familyId).first())?.frozen_at) throw familySuspended();
   await dropUploads(env, familyId, pid, '\uffff', { inclusive: true });
   await env.DB.batch([
     env.DB.prepare(

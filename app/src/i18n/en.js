@@ -320,6 +320,8 @@ export default {
   'family.err.already-in-family': 'An earlier attempt went through: this phone is already in a family. To join another one, leave first: Menu → Family → Leave the family.',
   'family.err.family-full': 'The family already has the maximum number of phones.',
   'family.err.too-many-invites': 'Too many open invites: use one or wait 10 minutes.',
+  'family.err.family-suspended': 'This family has been suspended for breaking the terms of use: sync is stopped. What is on this phone stays here. For questions write to abuse@ar.gxware.org.',
+  'family.err.not-frozen': 'Not possible: the family is not suspended.',
   'family.err.licence-expired': 'The family licence has expired: sync is stopped. Renew from Menu → Family → Renew.',
   'family.err.licence-lifetime': 'This family has a lifetime licence: there is nothing to renew. The code stays valid for another family.',
   'family.err.retry': 'Another renewal just came in. Try again.',

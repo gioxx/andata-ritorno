@@ -1,5 +1,5 @@
 import { HttpError, json, readJson, strictLimit } from './http.js';
-import { isExpired, randomToken, requireActiveDevice, requireApiDevice, sha256Hex } from './auth.js';
+import { familySuspended, isExpired, randomToken, requireActiveDevice, requireApiDevice, sha256Hex } from './auth.js';
 import { OP_UNITS, deviceLimit, purgePhotos, purgeStatements, requireRegistrationsOpen, spendNow } from './store.js';
 import { ENC, ID, isSecret } from './validate.js';
 
@@ -96,7 +96,7 @@ async function inviteInfo(req, env) {
   if (!isSecret(t)) inviteExpired();
   const row = await env.DB.prepare(
     `SELECT f.name_enc, ${USED} AS used, ${LIMIT} AS lim, l.expires_at FROM invites i JOIN families f ON f.id = i.family_id JOIN licences l ON l.id = f.licence_id
-     WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ?`,
+     WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND f.frozen_at IS NULL`,
   )
     .bind(await sha256Hex(t), nowIso())
     .first();
@@ -127,7 +127,7 @@ async function join(req, env) {
     env.DB.prepare(
       `INSERT INTO devices (id, family_id, token_hash, name_enc, created_at, last_seen_at)
        SELECT ?, f.id, ?, ?, ?, ? FROM invites i JOIN families f ON f.id = i.family_id JOIN licences l ON l.id = f.licence_id
-       WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND ${USED} < ${LIMIT} AND ${ACTIVE}`,
+       WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND ${USED} < ${LIMIT} AND ${ACTIVE} AND f.frozen_at IS NULL`,
     ).bind(deviceId, tokenHash, deviceNameEnc, at, at, hash, at, at),
     env.DB.prepare('UPDATE invites SET used_at = ? WHERE hash = ? AND EXISTS (SELECT 1 FROM devices WHERE token_hash = ?)').bind(at, hash, tokenHash),
   ]);
@@ -135,6 +135,7 @@ async function join(req, env) {
     const latest = await env.DB.prepare('SELECT family_id, expires_at, used_at FROM invites WHERE hash = ?').bind(hash).first();
     if (latest?.used_at) return replayJoin(env, latest, deviceId);
     if (!latest || latest.expires_at <= at) inviteExpired();
+    if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(latest.family_id).first())?.frozen_at) inviteExpired();
     const lic = await env.DB.prepare('SELECT l.expires_at FROM families f JOIN licences l ON l.id = f.licence_id WHERE f.id = ?').bind(latest.family_id).first();
     if (isExpired(lic?.expires_at)) licenceExpired(lic.expires_at);
     throw new HttpError(409, 'family-full');
@@ -165,7 +166,11 @@ async function removeDevice(req, env, ctx, params) {
   const { deviceId, familyId } = await requireApiDevice(env, req);
   // Every statement requires the caller's device to still exist when the batch runs: two devices
   // removing each other at once then remove only one of them, never the family.
-  const callerExists = 'EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = ?)';
+  // It must also not have been frozen since the authentication: a frozen family keeps its devices
+  // and its data (admin.js moderate).
+  // (NOT EXISTS, not a join: the purge deletes the family row before the devices.)
+  const callerExists =
+    'EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = ?) AND NOT EXISTS (SELECT 1 FROM families WHERE id = ? AND frozen_at IS NOT NULL)';
   // Only a device leaving can be the last one. It purges the family in the same transaction when no
   // other device is left; the licence stays, detached, for a later restart.
   const purge =
@@ -174,19 +179,23 @@ async function removeDevice(req, env, ctx, params) {
           deviceId,
           familyId,
           familyId,
+          familyId,
           deviceId,
         ])
       : [];
   const results = await env.DB.batch([
     ...purge,
-    env.DB.prepare(`DELETE FROM devices WHERE id = ? AND family_id = ? AND ${callerExists}`).bind(params.id, familyId, deviceId, familyId),
+    env.DB.prepare(`DELETE FROM devices WHERE id = ? AND family_id = ? AND ${callerExists}`).bind(params.id, familyId, deviceId, familyId, familyId),
   ]);
   const purged = purge.length > 0 && results[purge.length - 2].meta.changes === 1;
   if (purged) {
     await purgePhotos(env, familyId);
     return json({ purged });
   }
-  if (results.at(-1).meta.changes !== 1) throw new HttpError(404, 'not-found');
+  if (results.at(-1).meta.changes !== 1) {
+    if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(familyId).first())?.frozen_at) throw familySuspended();
+    throw new HttpError(404, 'not-found');
+  }
   await env.DB.prepare('DELETE FROM device_usage WHERE device_id = ?').bind(params.id).run();
   return json({ purged });
 }
@@ -201,8 +210,9 @@ async function checkKit(env, body) {
   if (!ID.test(familyId ?? '') || !ID.test(deviceId ?? '')) throw new HttpError(400, 'bad-request');
   if (!isSecret(recoverySecret)) badKit();
   const recoveryHash = await sha256Hex(recoverySecret);
-  const row = await env.DB.prepare('SELECT licence_id FROM families WHERE id = ? AND recovery_hash = ?').bind(familyId, recoveryHash).first();
+  const row = await env.DB.prepare('SELECT licence_id, frozen_at FROM families WHERE id = ? AND recovery_hash = ?').bind(familyId, recoveryHash).first();
   if (!row) badKit();
+  if (row.frozen_at) throw familySuspended(); // only after the secret matched: never tells a stranger
   return { familyId, recoveryHash, licenceId: row.licence_id };
 }
 
@@ -221,7 +231,7 @@ async function recover(req, env) {
     env.DB.prepare(
       `INSERT INTO devices (id, family_id, token_hash, name_enc, created_at, last_seen_at)
        SELECT ?, f.id, ?, ?, ?, ? FROM families f JOIN licences l ON l.id = f.licence_id
-       WHERE f.id = ? AND f.recovery_hash = ? AND ${USED} < ${LIMIT}
+       WHERE f.id = ? AND f.recovery_hash = ? AND f.frozen_at IS NULL AND ${USED} < ${LIMIT}
        AND NOT EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = f.id)`,
     ).bind(body.deviceId, tokenHash, body.deviceNameEnc, at, at, kit.familyId, kit.recoveryHash, body.deviceId),
   ]);
@@ -237,7 +247,12 @@ async function recoverRemoveDevice(req, env) {
   const body = await readJson(req);
   const kit = await checkKit(env, body);
   // No purge here even if no device is left: whoever holds the kit can still recover the data.
-  const { meta } = await env.DB.prepare('DELETE FROM devices WHERE id = ? AND family_id = ?').bind(body.deviceId, kit.familyId).run();
+  const { meta } = await env.DB.prepare(
+    'DELETE FROM devices WHERE id = ?1 AND family_id = ?2 AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?2 AND frozen_at IS NOT NULL)',
+  )
+    .bind(body.deviceId, kit.familyId)
+    .run();
+  if (meta.changes !== 1 && (await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(kit.familyId).first())?.frozen_at) throw familySuspended();
   if (meta.changes === 1) await env.DB.prepare('DELETE FROM device_usage WHERE device_id = ?').bind(body.deviceId).run();
   return json({ ok: true });
 }

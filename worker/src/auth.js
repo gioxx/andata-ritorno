@@ -61,7 +61,7 @@ export async function requireDevice(env, req) {
   };
   if (!hash) return refuse();
   const row = await env.DB.prepare(
-    `SELECT d.id, d.family_id, d.last_seen_at, l.expires_at FROM devices d
+    `SELECT d.id, d.family_id, d.last_seen_at, l.expires_at, f.frozen_at FROM devices d
      LEFT JOIN families f ON f.id = d.family_id LEFT JOIN licences l ON l.id = f.licence_id WHERE d.token_hash = ?`,
   )
     .bind(hash)
@@ -71,6 +71,8 @@ export async function requireDevice(env, req) {
     return refuse();
   }
   remember(knownTokens, hash, now + KNOWN_MS, MAX_KNOWN);
+  // A family frozen for abuse (admin.js moderate): every device route refuses, and the app says why.
+  if (row.frozen_at) throw familySuspended();
   if (!(now - Date.parse(row.last_seen_at) < SEEN_EVERY_MS)) {
     await env.DB.prepare('UPDATE devices SET last_seen_at = ? WHERE id = ?')
       .bind(new Date(now).toISOString(), row.id)
@@ -78,6 +80,9 @@ export async function requireDevice(env, req) {
   }
   return { deviceId: row.id, familyId: row.family_id, expiresAt: row.expires_at ?? null };
 }
+
+/** 403 family-suspended: the owner froze the family for breaking the terms (see admin.js moderate). */
+export const familySuspended = () => new HttpError(403, 'family-suspended');
 
 /** requireDevice plus the per-device API rate limit (a no-op when RL_API is not bound). */
 export async function requireApiDevice(env, req) {

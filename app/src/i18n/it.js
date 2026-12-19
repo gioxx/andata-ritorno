@@ -321,6 +321,8 @@ export default {
   'family.err.already-in-family': 'Un tentativo precedente è andato a buon fine: questo telefono è già in una famiglia. Per entrare in un’altra, prima esci: Menu → Famiglia → Esci dalla famiglia.',
   'family.err.family-full': 'La famiglia ha già il numero massimo di telefoni.',
   'family.err.too-many-invites': 'Troppi inviti aperti: usane uno o aspetta 10 minuti.',
+  'family.err.family-suspended': 'Questa famiglia è stata sospesa per una violazione delle condizioni d’uso: la sincronizzazione è ferma. Quello che hai su questo telefono resta qui. Per chiarimenti scrivi a abuse@ar.gxware.org.',
+  'family.err.not-frozen': 'Operazione non possibile: la famiglia non è sospesa.',
   'family.err.licence-expired': 'La licenza della famiglia è scaduta: la sincronizzazione è ferma. Rinnova da Menu → Famiglia → Rinnova.',
   'family.err.licence-lifetime': 'Questa famiglia ha una licenza a vita: non c’è niente da rinnovare. Il codice resta valido per un’altra famiglia.',
   'family.err.retry': 'Un altro rinnovo è appena arrivato. Riprova.',

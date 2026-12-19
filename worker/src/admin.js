@@ -1,6 +1,9 @@
 import { HttpError, UpstreamError, json, publicError, readJson } from './http.js';
 import { notifyOwner, telegramConfigured } from './notify.js';
 import { isoWeek } from './public.js';
+import { emailHmac } from './licence.js';
+import { purgePhotos, purgeStatements } from './store.js';
+import { ID } from './validate.js';
 
 // The owner's dashboard: aggregate numbers only, never encrypted content, names or hashes.
 // Cloudflare Access sits in front of /admin.html and /api/admin/*; this Worker checks the Access
@@ -375,7 +378,157 @@ async function testTelegram(req, env) {
   return json({ configured: telegramConfigured(env), sent: res.ok, ...(res.ok ? {} : { error: res.error }) });
 }
 
+// ---------- abuse handling ----------
+// The server cannot read what a family stores (end-to-end encryption), so a report names a family
+// from outside: a family, licence or device id, or the buyer's email. The owner then freezes it
+// (its phones, invites and recovery kit stop working, its licence cannot start a new family, its
+// encrypted data stays for the authorities) and later purges it. Every step is logged.
+
+const MAX_MATCHES = 10;
+
+/** Licences matching q: an email (through its HMAC), or a licence, family or device id. */
+async function findLicences(env, q) {
+  if (q.includes('@')) {
+    if (q.length > 320 || /[^\x20-\x7e]/.test(q)) throw new HttpError(400, 'bad-request');
+    const { results } = await env.DB.prepare('SELECT id FROM licences WHERE email_hmac = ? ORDER BY created_at LIMIT ?')
+      .bind(await emailHmac(env, q), MAX_MATCHES)
+      .all();
+    return results.map((r) => r.id);
+  }
+  if (!ID.test(q)) throw new HttpError(400, 'bad-request');
+  const { results } = await env.DB.prepare(
+    `SELECT id FROM licences WHERE id = ?1 OR family_id = ?1
+       OR family_id = (SELECT family_id FROM devices WHERE id = ?1)
+       OR id = (SELECT licence_id FROM families WHERE id = ?1) LIMIT ?2`,
+  )
+    .bind(q, MAX_MATCHES)
+    .all();
+  return results.map((r) => r.id);
+}
+
+/** What the owner needs to decide: sizes and dates, never names or content (all encrypted anyway). */
+async function describeLicence(env, licenceId) {
+  const lic = await env.DB.prepare('SELECT id, family_id, created_at, expires_at, blocked_at, email_hmac IS NOT NULL AS has_email FROM licences WHERE id = ?')
+    .bind(licenceId)
+    .first();
+  if (!lic) return null;
+  const fam = lic.family_id
+    ? await env.DB.prepare(
+        `SELECT f.id, f.created_at, f.frozen_at, f.records_n,
+           (SELECT COUNT(*) FROM devices d WHERE d.family_id = f.id) AS devices,
+           (SELECT MAX(last_seen_at) FROM devices d WHERE d.family_id = f.id) AS last_seen_at,
+           (SELECT COUNT(*) FROM photos p WHERE p.family_id = f.id) AS photos,
+           (SELECT COALESCE(SUM(size), 0) FROM photos p WHERE p.family_id = f.id) AS photo_bytes
+         FROM families f WHERE f.id = ?`,
+      )
+        .bind(lic.family_id)
+        .first()
+    : null;
+  const { results: log } = await env.DB.prepare(
+    'SELECT at, admin, family_id, action, reason FROM moderation_log WHERE licence_id = ? OR family_id = ? ORDER BY id DESC LIMIT 20',
+  )
+    .bind(licenceId, lic.family_id ?? '')
+    .all();
+  return {
+    licenceId: lic.id,
+    createdAt: lic.created_at,
+    expiresAt: lic.expires_at,
+    blockedAt: lic.blocked_at,
+    hasEmail: !!lic.has_email,
+    family: fam && {
+      id: fam.id,
+      createdAt: fam.created_at,
+      frozenAt: fam.frozen_at,
+      devices: fam.devices,
+      lastSeenAt: fam.last_seen_at,
+      records: fam.records_n,
+      photos: fam.photos,
+      photoBytes: fam.photo_bytes,
+    },
+    log: log.map((r) => ({ at: r.at, admin: r.admin, familyId: r.family_id, action: r.action, reason: r.reason })),
+  };
+}
+
+/** GET /api/admin/families?q=…: find a family by family, licence or device id, or buyer email. */
+async function lookupFamilies(req, env) {
+  await requireAdmin(env, req);
+  const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
+  if (!q) throw new HttpError(400, 'bad-request');
+  const ids = await findLicences(env, q);
+  const out = [];
+  for (const id of ids) {
+    const d = await describeLicence(env, id);
+    if (d) out.push(d);
+  }
+  return json({ results: out });
+}
+
+const ACTIONS = new Set(['freeze', 'unfreeze', 'purge']);
+
+/**
+ * POST /api/admin/moderate {licenceId, action, reason}.
+ * freeze: the licence is blocked and its family (if any) frozen; open invites and licence links die.
+ * unfreeze: undoes a freeze (a mistake, or a report that turned out wrong).
+ * purge: deletes a frozen family's server copy (rows and photos); the licence stays blocked.
+ */
+async function moderate(req, env) {
+  const admin = await requireAdmin(env, req);
+  requireSameOriginJson(req);
+  const { licenceId, action, reason } = (await readJson(req, 4096)) ?? {};
+  const why = typeof reason === 'string' ? reason.trim() : '';
+  if (!ID.test(licenceId ?? '') || !ACTIONS.has(action) || why.length < 3 || why.length > 500) throw new HttpError(400, 'bad-request');
+  const lic = await env.DB.prepare('SELECT id, family_id, blocked_at FROM licences WHERE id = ?').bind(licenceId).first();
+  if (!lic) throw new HttpError(404, 'not-found');
+  const familyId = lic.family_id;
+  const at = new Date().toISOString();
+  const log = env.DB.prepare('INSERT INTO moderation_log (at, admin, family_id, licence_id, action, reason) VALUES (?, ?, ?, ?, ?, ?)').bind(
+    at,
+    admin,
+    familyId,
+    licenceId,
+    action,
+    why,
+  );
+  // Freeze and unfreeze name the family through the licence inside the transaction: a licence
+  // restart that committed after the read above moved it to a new family, and that one is the
+  // family to freeze. The log records the family the transaction acted on.
+  const current = '(SELECT family_id FROM licences WHERE id = ?)';
+  const logNow = env.DB.prepare(
+    `INSERT INTO moderation_log (at, admin, family_id, licence_id, action, reason) VALUES (?, ?, ${current}, ?, ?, ?)`,
+  ).bind(at, admin, licenceId, licenceId, action, why);
+  if (action === 'freeze') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE licences SET blocked_at = COALESCE(blocked_at, ?) WHERE id = ?').bind(at, licenceId),
+      env.DB.prepare(`UPDATE families SET frozen_at = COALESCE(frozen_at, ?) WHERE id = ${current}`).bind(at, licenceId),
+      env.DB.prepare(`DELETE FROM invites WHERE family_id = ${current}`).bind(licenceId),
+      env.DB.prepare('UPDATE licence_links SET used_at = ? WHERE licence_id = ? AND used_at IS NULL').bind(at, licenceId),
+      logNow,
+    ]);
+  } else if (action === 'unfreeze') {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE licences SET blocked_at = NULL WHERE id = ?').bind(licenceId),
+      env.DB.prepare(`UPDATE families SET frozen_at = NULL WHERE id = ${current}`).bind(licenceId),
+      logNow,
+    ]);
+  } else {
+    // Two steps on purpose: only what was frozen first can be purged.
+    if (!lic.blocked_at) throw new HttpError(409, 'not-frozen');
+    if (familyId) {
+      // Guarded on the licence, not the family row: the purge deletes that row before the devices.
+      // Freeze and unfreeze set both together, so a blocked licence means a frozen family.
+      const blocked = 'EXISTS (SELECT 1 FROM licences WHERE id = ? AND blocked_at IS NOT NULL)';
+      const done = await env.DB.batch(purgeStatements(env.DB, familyId, blocked, [licenceId]));
+      if (done.at(-2).meta.changes !== 1) throw new HttpError(409, 'not-frozen');
+      await purgePhotos(env, familyId);
+    }
+    await log.run();
+  }
+  return json({ result: await describeLicence(env, licenceId) });
+}
+
 export const adminRoutes = {
+  'GET /api/admin/families': lookupFamilies,
+  'POST /api/admin/moderate': moderate,
   'GET /api/admin/stats': stats,
   'GET /api/admin/usage': usage,
   'POST /api/admin/registrations': setRegistrations,

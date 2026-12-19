@@ -21,6 +21,7 @@
       <a href="#codici">Codici e vendite</a>
       <a href="#distribuzioni">Distribuzioni</a>
       <a href="#locale">Senza famiglia</a>
+      <a href="#abusi">Segnalazioni</a>
     </nav>
     <span class="sep" aria-hidden="true"></span>
     <div class="top-actions">
@@ -91,6 +92,20 @@
   <details class="block" id="locale" open>
     <summary><h2 class="section-h">Uso senza famiglia <span class="sub">statistiche anonime settimanali, da chi le lascia attive</span></h2></summary>
     <div class="cards" id="out-local"></div>
+  </details>
+  <details class="block" id="abusi" open>
+    <summary><h2 class="section-h">Segnalazioni e abusi <span class="sub">trova una famiglia, sospendila, eliminala</span></h2></summary>
+    <div class="cards">
+      <section class="card mod">
+        <h2>Cerca una famiglia</h2>
+        <p class="sub">Per id famiglia, id licenza, id telefono o email di chi ha pagato. Il contenuto è cifrato: qui vedi solo date e dimensioni. Non scaricare né aprire mai materiale segnalato: se si tratta di abusi su minori, sospendi la famiglia e segnala alla Polizia Postale (commissariatodips.it).</p>
+        <form id="mod-form" class="mod-form">
+          <label class="mod-q"><span class="visually-hidden">Cerca</span><input id="mod-q" type="search" required maxlength="320" autocomplete="off" spellcheck="false" placeholder="id o email"></label>
+          <button type="submit" class="primary">Cerca</button>
+        </form>
+        <div id="mod-out" aria-live="polite"></div>
+      </section>
+    </div>
   </details>
 </main>
 

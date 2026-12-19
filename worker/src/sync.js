@@ -1,5 +1,5 @@
 import { HttpError, json, limited, readJson } from './http.js';
-import { requireActiveDevice } from './auth.js';
+import { familySuspended, requireActiveDevice } from './auth.js';
 import { PULL_UNITS, hasBudget, spendDaily, spendNow } from './store.js';
 import { ID } from './validate.js';
 
@@ -65,7 +65,7 @@ async function push(req, env) {
     ...spendDaily(env.DB, deviceId, n, familyId),
     env.DB.prepare(
       `UPDATE families SET seq = seq + ?1, records_n = records_n + ${added}, data_bytes = data_bytes + ${grow}
-       WHERE id = ?2 AND changes() = 1 AND (${added} <= 0 OR records_n + ${added} <= ?6) AND (${grow} <= 0 OR data_bytes + ${grow} <= ?7) RETURNING seq`,
+       WHERE id = ?2 AND changes() = 1 AND frozen_at IS NULL AND (${added} <= 0 OR records_n + ${added} <= ?6) AND (${grow} <= 0 OR data_bytes + ${grow} <= ?7) RETURNING seq`,
     ).bind(n, familyId, last.size, rids, newBytes, MAX_RECORDS, MAX_FAMILY_DATA),
     ...records.map((r, i) =>
       env.DB.prepare(
@@ -75,7 +75,11 @@ async function push(req, env) {
     ),
   ]);
   if (results[1].meta.changes !== 1) throw new HttpError(429, 'limit-daily');
-  if (results[2].meta.changes !== 1) throw new HttpError(413, 'limit-records');
+  if (results[2].meta.changes !== 1) {
+    // Frozen while the body was arriving (admin.js moderate): the kept copy is not overwritten.
+    if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(familyId).first())?.frozen_at) throw familySuspended();
+    throw new HttpError(413, 'limit-records');
+  }
   return json({ seq: results[2].results[0].seq });
 }
 
