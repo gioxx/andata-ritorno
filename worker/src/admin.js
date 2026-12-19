@@ -489,19 +489,26 @@ async function moderate(req, env) {
     action,
     why,
   );
+  // Freeze and unfreeze name the family through the licence inside the transaction: a licence
+  // restart that committed after the read above moved it to a new family, and that one is the
+  // family to freeze. The log records the family the transaction acted on.
+  const current = '(SELECT family_id FROM licences WHERE id = ?)';
+  const logNow = env.DB.prepare(
+    `INSERT INTO moderation_log (at, admin, family_id, licence_id, action, reason) VALUES (?, ?, ${current}, ?, ?, ?)`,
+  ).bind(at, admin, licenceId, licenceId, action, why);
   if (action === 'freeze') {
     await env.DB.batch([
       env.DB.prepare('UPDATE licences SET blocked_at = COALESCE(blocked_at, ?) WHERE id = ?').bind(at, licenceId),
-      env.DB.prepare('UPDATE families SET frozen_at = COALESCE(frozen_at, ?) WHERE id = ?').bind(at, familyId),
-      env.DB.prepare('DELETE FROM invites WHERE family_id = ?').bind(familyId),
+      env.DB.prepare(`UPDATE families SET frozen_at = COALESCE(frozen_at, ?) WHERE id = ${current}`).bind(at, licenceId),
+      env.DB.prepare(`DELETE FROM invites WHERE family_id = ${current}`).bind(licenceId),
       env.DB.prepare('UPDATE licence_links SET used_at = ? WHERE licence_id = ? AND used_at IS NULL').bind(at, licenceId),
-      log,
+      logNow,
     ]);
   } else if (action === 'unfreeze') {
     await env.DB.batch([
       env.DB.prepare('UPDATE licences SET blocked_at = NULL WHERE id = ?').bind(licenceId),
-      env.DB.prepare('UPDATE families SET frozen_at = NULL WHERE id = ?').bind(familyId),
-      log,
+      env.DB.prepare(`UPDATE families SET frozen_at = NULL WHERE id = ${current}`).bind(licenceId),
+      logNow,
     ]);
   } else {
     // Two steps on purpose: only what was frozen first can be purged.

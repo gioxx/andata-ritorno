@@ -79,8 +79,8 @@ async function newFamily(email = `${rid()}@example.com`) {
   expect(res.status).toBe(200);
   const { token } = await res.json();
   const { id: licenceId } = await env.DB.prepare('SELECT id FROM licences WHERE family_id = ?').bind(body.familyId).first();
-  await env.DB.prepare("INSERT INTO photos (family_id, pid, size, uploaded_at) VALUES (?, 'p1', 3, ?)").bind(body.familyId, new Date().toISOString()).run();
-  await env.PHOTOS.put(`${body.familyId}/p1`, 'abc');
+  await env.DB.prepare("INSERT INTO photos (family_id, pid, size, uploaded_at) VALUES (?, 'photo-0001', 3, ?)").bind(body.familyId, new Date().toISOString()).run();
+  await env.PHOTOS.put(`${body.familyId}/photo-0001`, 'abc');
   return { familyId: body.familyId, deviceId: body.deviceId, token, licenceId, email };
 }
 
@@ -135,7 +135,7 @@ describe('POST /api/admin/moderate', () => {
 
     // Nothing was deleted: the encrypted copy waits for the authorities.
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM devices WHERE family_id = ?').bind(fam.familyId).first('n')).toBe(1);
-    expect(await env.PHOTOS.get(`${fam.familyId}/p1`)).not.toBeNull();
+    expect(await env.PHOTOS.get(`${fam.familyId}/photo-0001`)).not.toBeNull();
   });
 
   it('a frozen family is not purged when its yearly licence ran out', async () => {
@@ -169,7 +169,7 @@ describe('POST /api/admin/moderate', () => {
       const col = t === 'families' ? 'id' : 'family_id';
       expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${col} = ?`).bind(fam.familyId).first('n')).toBe(0);
     }
-    expect(await env.PHOTOS.get(`${fam.familyId}/p1`)).toBeNull();
+    expect(await env.PHOTOS.get(`${fam.familyId}/photo-0001`)).toBeNull();
     expect((await get('/api/family', fam.token)).status).toBe(401);
   });
 
@@ -179,5 +179,87 @@ describe('POST /api/admin/moderate', () => {
     expect((await moderate({ licenceId: fam.licenceId, action: 'explode', reason: 'why not' })).status).toBe(400);
     expect((await moderate({ licenceId: rid(), action: 'freeze', reason: 'unknown' })).status).toBe(404);
     expect((await moderate({ licenceId: fam.licenceId, action: 'freeze', reason: 'x site' }, { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('freezes the family the licence has when the batch runs, even if it moved after the read', async () => {
+    const stale = await newFamily();
+    const moved = await newFamily();
+    // The read sees the licence on `stale`; by the batch it powers `moved` (a restart in between).
+    await env.DB.prepare('UPDATE licences SET family_id = ? WHERE id = ?').bind(moved.familyId, stale.licenceId).run();
+    await env.DB.prepare('UPDATE licences SET family_id = NULL WHERE id = ?').bind(moved.licenceId).run();
+    const prepare = env.DB.prepare.bind(env.DB);
+    const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql) => {
+      const st = prepare(sql);
+      if (!sql.startsWith('SELECT id, family_id, blocked_at FROM licences')) return st;
+      return { bind: () => ({ first: async () => ({ id: stale.licenceId, family_id: stale.familyId, blocked_at: null }) }) };
+    });
+    const res = await moderate({ licenceId: stale.licenceId, action: 'freeze', reason: 'race' });
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    expect((await get('/api/family', moved.token)).status).toBe(403);
+    const log = await env.DB.prepare("SELECT family_id FROM moderation_log WHERE licence_id = ? AND reason = 'race'").bind(stale.licenceId).first();
+    expect(log.family_id).toBe(moved.familyId);
+  });
+});
+
+/** A body that freezes the family while it is being read: a request already past authentication. */
+function freezingBody(familyId, bytes) {
+  return new ReadableStream({
+    async pull(ctrl) {
+      await env.DB.prepare('UPDATE families SET frozen_at = ? WHERE id = ?').bind(new Date().toISOString(), familyId).run();
+      ctrl.enqueue(bytes);
+      ctrl.close();
+    },
+  }, { highWaterMark: 0 }); // nothing is read before the Worker asks for the body
+}
+
+describe('writes already in flight when the family is frozen', () => {
+  it('a push does not overwrite the kept records', async () => {
+    const fam = await newFamily();
+    const first = await post('/api/sync', { records: [{ rid: 'record-1', data: 'b2xk' }] }, fam.token);
+    expect(first.status).toBe(200);
+    const body = new TextEncoder().encode(JSON.stringify({ records: [{ rid: 'record-1', data: 'bmV3' }] }));
+    const res = await call('/api/sync', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${fam.token}` },
+      body: freezingBody(fam.familyId, body),
+      duplex: 'half',
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'family-suspended' });
+    expect(await env.DB.prepare("SELECT data FROM records WHERE family_id = ? AND rid = 'record-1'").bind(fam.familyId).first('data')).toBe('b2xk');
+  });
+
+  it('a photo upload is refused while its body arrives', async () => {
+    const fam = await newFamily();
+    const res = await call('/api/photos/photo-0001', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${fam.token}` },
+      body: freezingBody(fam.familyId, new Uint8Array([1, 2, 3, 4])),
+      duplex: 'half',
+    });
+    expect(res.status).toBe(403);
+    expect(await env.DB.prepare("SELECT size, uploaded_at FROM photos WHERE family_id = ? AND pid = 'photo-0001'").bind(fam.familyId).first('size')).toBe(3);
+    expect(await (await env.PHOTOS.get(`${fam.familyId}/photo-0001`)).text()).toBe('abc');
+  });
+
+  it('a photo upload frozen after its object was written gives the photo back', async () => {
+    const fam = await newFamily();
+    const before = await env.DB.prepare("SELECT size, uploaded_at, ready FROM photos WHERE family_id = ? AND pid = 'photo-0001'").bind(fam.familyId).first();
+    const put = env.PHOTOS.put.bind(env.PHOTOS);
+    vi.spyOn(env.PHOTOS, 'put').mockImplementation(async (...args) => {
+      await env.DB.prepare('UPDATE families SET frozen_at = ? WHERE id = ?').bind(new Date().toISOString(), fam.familyId).run();
+      return put(...args);
+    });
+    const res = await call('/api/photos/photo-0001', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${fam.token}` },
+      body: new Uint8Array([1, 2, 3, 4]),
+    });
+    vi.restoreAllMocks();
+    expect(res.status).toBe(403);
+    expect(await env.DB.prepare("SELECT size, uploaded_at, ready FROM photos WHERE family_id = ? AND pid = 'photo-0001'").bind(fam.familyId).first()).toEqual(before);
+    const { objects } = await env.PHOTOS.list({ prefix: `${fam.familyId}/` });
+    expect(objects.map((o) => o.key)).toEqual([`${fam.familyId}/photo-0001`]);
   });
 });
