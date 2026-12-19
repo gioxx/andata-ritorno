@@ -262,4 +262,29 @@ describe('writes already in flight when the family is frozen', () => {
     const { objects } = await env.PHOTOS.list({ prefix: `${fam.familyId}/` });
     expect(objects.map((o) => o.key)).toEqual([`${fam.familyId}/photo-0001`]);
   });
+
+  it('the last phone leaving does not purge a family frozen since its authentication', async () => {
+    const fam = await newFamily();
+    // Frozen between requireDevice and the batch: the first prepare after the auth query freezes.
+    const prepare = env.DB.prepare.bind(env.DB);
+    let armed = true;
+    vi.spyOn(env.DB, 'prepare').mockImplementation((sql) => {
+      if (armed && /DELETE FROM devices|UPDATE usage SET bytes = MAX/.test(sql)) {
+        armed = false;
+        return { bind: (...a) => ({ __lazy: true, sql, a }) };
+      }
+      return prepare(sql);
+    });
+    const batch = env.DB.batch.bind(env.DB);
+    vi.spyOn(env.DB, 'batch').mockImplementation(async (stmts) => {
+      await prepare('UPDATE families SET frozen_at = ? WHERE id = ?').bind(new Date().toISOString(), fam.familyId).run();
+      return batch(stmts.map((st) => (st.__lazy ? prepare(st.sql).bind(...st.a) : st)));
+    });
+    const res = await call(`/api/devices/${fam.deviceId}`, { method: 'DELETE', headers: { authorization: `Bearer ${fam.token}` } });
+    vi.restoreAllMocks();
+    expect(res.status).toBe(403);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM families WHERE id = ?').bind(fam.familyId).first('n')).toBe(1);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM devices WHERE family_id = ?').bind(fam.familyId).first('n')).toBe(1);
+    expect(await env.PHOTOS.get(`${fam.familyId}/photo-0001`)).not.toBeNull();
+  });
 });

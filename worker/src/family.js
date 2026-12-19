@@ -166,7 +166,11 @@ async function removeDevice(req, env, ctx, params) {
   const { deviceId, familyId } = await requireApiDevice(env, req);
   // Every statement requires the caller's device to still exist when the batch runs: two devices
   // removing each other at once then remove only one of them, never the family.
-  const callerExists = 'EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = ?)';
+  // It must also not have been frozen since the authentication: a frozen family keeps its devices
+  // and its data (admin.js moderate).
+  // (NOT EXISTS, not a join: the purge deletes the family row before the devices.)
+  const callerExists =
+    'EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = ?) AND NOT EXISTS (SELECT 1 FROM families WHERE id = ? AND frozen_at IS NOT NULL)';
   // Only a device leaving can be the last one. It purges the family in the same transaction when no
   // other device is left; the licence stays, detached, for a later restart.
   const purge =
@@ -175,19 +179,23 @@ async function removeDevice(req, env, ctx, params) {
           deviceId,
           familyId,
           familyId,
+          familyId,
           deviceId,
         ])
       : [];
   const results = await env.DB.batch([
     ...purge,
-    env.DB.prepare(`DELETE FROM devices WHERE id = ? AND family_id = ? AND ${callerExists}`).bind(params.id, familyId, deviceId, familyId),
+    env.DB.prepare(`DELETE FROM devices WHERE id = ? AND family_id = ? AND ${callerExists}`).bind(params.id, familyId, deviceId, familyId, familyId),
   ]);
   const purged = purge.length > 0 && results[purge.length - 2].meta.changes === 1;
   if (purged) {
     await purgePhotos(env, familyId);
     return json({ purged });
   }
-  if (results.at(-1).meta.changes !== 1) throw new HttpError(404, 'not-found');
+  if (results.at(-1).meta.changes !== 1) {
+    if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(familyId).first())?.frozen_at) throw familySuspended();
+    throw new HttpError(404, 'not-found');
+  }
   await env.DB.prepare('DELETE FROM device_usage WHERE device_id = ?').bind(params.id).run();
   return json({ purged });
 }
@@ -239,7 +247,12 @@ async function recoverRemoveDevice(req, env) {
   const body = await readJson(req);
   const kit = await checkKit(env, body);
   // No purge here even if no device is left: whoever holds the kit can still recover the data.
-  const { meta } = await env.DB.prepare('DELETE FROM devices WHERE id = ? AND family_id = ?').bind(body.deviceId, kit.familyId).run();
+  const { meta } = await env.DB.prepare(
+    'DELETE FROM devices WHERE id = ?1 AND family_id = ?2 AND NOT EXISTS (SELECT 1 FROM families WHERE id = ?2 AND frozen_at IS NOT NULL)',
+  )
+    .bind(body.deviceId, kit.familyId)
+    .run();
+  if (meta.changes !== 1 && (await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(kit.familyId).first())?.frozen_at) throw familySuspended();
   if (meta.changes === 1) await env.DB.prepare('DELETE FROM device_usage WHERE device_id = ?').bind(body.deviceId).run();
   return json({ ok: true });
 }
