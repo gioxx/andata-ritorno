@@ -180,3 +180,17 @@ h3.section-h { font-size: 1.0625rem; }
   .jump { order: 3; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .block > summary::after, .balloon { transition: none; } #reload.spin svg { animation: none; } }
+
+/* Abuse handling */
+.mod-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.mod-q { flex: 1 1 18rem; display: flex; }
+.mod-q input { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg, transparent); color: var(--fg); font: inherit; }
+.mod-hit { padding: 12px 0; border-top: 1px solid var(--line); }
+.mod-hit dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 0.8125rem; }
+.mod-hit dt { color: var(--muted); }
+.mod-hit dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mod-hit .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mod-hit .danger { background: var(--serious); color: #fff; }
+.mod-hit .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--serious); color: #fff; font-size: 0.75rem; font-weight: 800; margin-left: 6px; }
+.mod-hit ol { margin: 8px 0 0; padding-left: 1.2rem; font-size: 0.8125rem; color: var(--muted); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

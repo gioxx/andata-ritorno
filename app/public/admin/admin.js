@@ -667,5 +667,88 @@ addEventListener('resize', () => {
     if (state.usage) renderUsage(state.usage)
   }, 200)
 })
+// ---------- abuse handling: find a family, freeze, unfreeze, purge (every step logged with a reason) ----------
+const modOut = $('#mod-out')
+const when = (iso) => (iso ? new Date(iso).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
+const ACTION_LABEL = { freeze: 'Sospesa', unfreeze: 'Riattivata', purge: 'Eliminata' }
+let lastQuery = ''
+
+function modHit(r) {
+  const f = r.family
+  const rows = [
+    ['Licenza', r.licenceId],
+    ['Creata', when(r.createdAt)],
+    ['Scadenza', r.expiresAt ? when(r.expiresAt) : 'a vita'],
+    ['Email di acquisto', r.hasEmail ? 'sì (Stripe)' : 'no (codice manuale)'],
+    ['Famiglia', f ? f.id : 'nessuna (licenza libera o famiglia eliminata)'],
+  ]
+  if (f) rows.push(['Famiglia creata', when(f.createdAt)], ['Telefoni', n(f.devices)], ['Ultimo accesso', when(f.lastSeenAt)], ['Record', n(f.records)], ['Foto', `${n(f.photos)} · ${(f.photoBytes / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`])
+  const dl = el('dl')
+  for (const [k, v] of rows) dl.append(el('dt', { text: k }), el('dd', { text: v }))
+  const frozen = !!r.blockedAt
+  const title = el('h3', { text: f ? 'Famiglia' : 'Licenza' }, frozen ? el('span', { class: 'badge', text: `sospesa dal ${when(r.blockedAt)}` }) : null)
+  const actions = el('div', { class: 'actions' })
+  const btn = (action, label, cls) => el('button', { type: 'button', class: cls, 'data-mod': action, 'data-licence': r.licenceId, text: label })
+  if (!frozen) actions.append(btn('freeze', 'Sospendi', 'danger primary'))
+  else {
+    actions.append(btn('unfreeze', 'Riattiva', 'ghost'))
+    if (f) actions.append(btn('purge', 'Elimina definitivamente', 'danger primary'))
+  }
+  const log = el('ol')
+  for (const l of r.log) log.append(el('li', { text: `${when(l.at)} · ${ACTION_LABEL[l.action] ?? l.action} da ${l.admin}: ${l.reason}` }))
+  return el('div', { class: 'mod-hit' }, title, dl, actions, r.log.length ? log : null)
+}
+
+async function modSearch(q) {
+  lastQuery = q
+  modOut.replaceChildren(el('p', { class: 'sub', text: 'Ricerca…' }))
+  try {
+    const res = await fetch(`/api/admin/families?q=${encodeURIComponent(q)}`, { credentials: 'same-origin', cache: 'no-store' })
+    if (res.status === 400) throw new Error('Formato non valido: incolla un id o un’email.')
+    if (!res.ok) throw new Error(`Errore ${res.status}`)
+    const { results } = await res.json()
+    modOut.replaceChildren(...(results.length ? results.map(modHit) : [el('p', { class: 'sub', text: 'Nessuna famiglia trovata.' })]))
+  } catch (e) {
+    modOut.replaceChildren(el('p', { class: 'err', text: e.message }))
+  }
+}
+
+const MOD_CONFIRM = {
+  freeze: 'Sospendere? I telefoni smettono di sincronizzare, inviti e kit di recupero non funzionano più, la licenza non può aprire una famiglia nuova. I dati cifrati restano sul server.',
+  unfreeze: 'Riattivare la famiglia e la licenza?',
+  purge: 'Eliminare DEFINITIVAMENTE i dati della famiglia dal server (record e foto)? Non si torna indietro. Fallo solo quando le autorità non ne hanno più bisogno.',
+}
+
+async function modAct(action, licenceId, button) {
+  const reason = prompt(`${MOD_CONFIRM[action]}\n\nMotivo (resta nel registro, 3–500 caratteri):`)
+  if (reason == null) return
+  if (reason.trim().length < 3) { alert('Serve un motivo di almeno 3 caratteri.'); return }
+  if (action === 'purge' && !confirm('Ultima conferma: eliminare tutto?')) return
+  button.disabled = true
+  try {
+    const res = await fetch('/api/admin/moderate', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ licenceId, action, reason: reason.trim() }),
+    })
+    if (!res.ok) throw new Error(`Errore ${res.status}${res.status === 409 ? ': sospendi prima la famiglia' : ''}`)
+    await modSearch(lastQuery)
+  } catch (e) {
+    button.disabled = false
+    alert(e.message)
+  }
+}
+
+$('#mod-form').addEventListener('submit', (e) => {
+  e.preventDefault()
+  const q = $('#mod-q').value.trim()
+  if (q) modSearch(q)
+})
+modOut.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mod]')
+  if (b) modAct(b.dataset.mod, b.dataset.licence, b)
+})
+
 load()
 loadUsage()

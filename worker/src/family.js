@@ -1,5 +1,5 @@
 import { HttpError, json, readJson, strictLimit } from './http.js';
-import { isExpired, randomToken, requireActiveDevice, requireApiDevice, sha256Hex } from './auth.js';
+import { familySuspended, isExpired, randomToken, requireActiveDevice, requireApiDevice, sha256Hex } from './auth.js';
 import { OP_UNITS, deviceLimit, purgePhotos, purgeStatements, requireRegistrationsOpen, spendNow } from './store.js';
 import { ENC, ID, isSecret } from './validate.js';
 
@@ -96,7 +96,7 @@ async function inviteInfo(req, env) {
   if (!isSecret(t)) inviteExpired();
   const row = await env.DB.prepare(
     `SELECT f.name_enc, ${USED} AS used, ${LIMIT} AS lim, l.expires_at FROM invites i JOIN families f ON f.id = i.family_id JOIN licences l ON l.id = f.licence_id
-     WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ?`,
+     WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND f.frozen_at IS NULL`,
   )
     .bind(await sha256Hex(t), nowIso())
     .first();
@@ -127,7 +127,7 @@ async function join(req, env) {
     env.DB.prepare(
       `INSERT INTO devices (id, family_id, token_hash, name_enc, created_at, last_seen_at)
        SELECT ?, f.id, ?, ?, ?, ? FROM invites i JOIN families f ON f.id = i.family_id JOIN licences l ON l.id = f.licence_id
-       WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND ${USED} < ${LIMIT} AND ${ACTIVE}`,
+       WHERE i.hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND ${USED} < ${LIMIT} AND ${ACTIVE} AND f.frozen_at IS NULL`,
     ).bind(deviceId, tokenHash, deviceNameEnc, at, at, hash, at, at),
     env.DB.prepare('UPDATE invites SET used_at = ? WHERE hash = ? AND EXISTS (SELECT 1 FROM devices WHERE token_hash = ?)').bind(at, hash, tokenHash),
   ]);
@@ -135,6 +135,7 @@ async function join(req, env) {
     const latest = await env.DB.prepare('SELECT family_id, expires_at, used_at FROM invites WHERE hash = ?').bind(hash).first();
     if (latest?.used_at) return replayJoin(env, latest, deviceId);
     if (!latest || latest.expires_at <= at) inviteExpired();
+    if ((await env.DB.prepare('SELECT frozen_at FROM families WHERE id = ?').bind(latest.family_id).first())?.frozen_at) inviteExpired();
     const lic = await env.DB.prepare('SELECT l.expires_at FROM families f JOIN licences l ON l.id = f.licence_id WHERE f.id = ?').bind(latest.family_id).first();
     if (isExpired(lic?.expires_at)) licenceExpired(lic.expires_at);
     throw new HttpError(409, 'family-full');
@@ -201,8 +202,9 @@ async function checkKit(env, body) {
   if (!ID.test(familyId ?? '') || !ID.test(deviceId ?? '')) throw new HttpError(400, 'bad-request');
   if (!isSecret(recoverySecret)) badKit();
   const recoveryHash = await sha256Hex(recoverySecret);
-  const row = await env.DB.prepare('SELECT licence_id FROM families WHERE id = ? AND recovery_hash = ?').bind(familyId, recoveryHash).first();
+  const row = await env.DB.prepare('SELECT licence_id, frozen_at FROM families WHERE id = ? AND recovery_hash = ?').bind(familyId, recoveryHash).first();
   if (!row) badKit();
+  if (row.frozen_at) throw familySuspended(); // only after the secret matched: never tells a stranger
   return { familyId, recoveryHash, licenceId: row.licence_id };
 }
 
@@ -221,7 +223,7 @@ async function recover(req, env) {
     env.DB.prepare(
       `INSERT INTO devices (id, family_id, token_hash, name_enc, created_at, last_seen_at)
        SELECT ?, f.id, ?, ?, ?, ? FROM families f JOIN licences l ON l.id = f.licence_id
-       WHERE f.id = ? AND f.recovery_hash = ? AND ${USED} < ${LIMIT}
+       WHERE f.id = ? AND f.recovery_hash = ? AND f.frozen_at IS NULL AND ${USED} < ${LIMIT}
        AND NOT EXISTS (SELECT 1 FROM devices WHERE id = ? AND family_id = f.id)`,
     ).bind(body.deviceId, tokenHash, body.deviceNameEnc, at, at, kit.familyId, kit.recoveryHash, body.deviceId),
   ]);

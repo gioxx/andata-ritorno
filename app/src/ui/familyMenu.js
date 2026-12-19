@@ -12,7 +12,7 @@ export const FAMILY_ERROR_CODES = [
   'code-is-family', 'code-is-slot', 'code-used', 'family-full', 'invite-expired', 'link-expired',
   'limit-photos', 'limit-photo-size', 'limit-storage', 'limit-record-size', 'limit-records', 'limit-daily', 'too-large', 'rate-limited',
   'already-in-family', 'registrations-closed', 'unsupported-media-type', 'forbidden-origin', 'too-many-invites',
-  'licence-expired', 'licence-lifetime', 'retry',
+  'licence-expired', 'licence-lifetime', 'retry', 'family-suspended', 'not-frozen',
 ]
 
 // A yearly licence ending within this many days gets the renewal row highlighted.
